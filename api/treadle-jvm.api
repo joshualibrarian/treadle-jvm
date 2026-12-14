@@ -1,0 +1,1049 @@
+public final class dev/everydaythings/treadle/BudgetSpent {
+	public final fun getBudgets ()Ldev/everydaythings/treadle/Budgets;
+	public final fun getExhaustion ()Ldev/everydaythings/treadle/TreadleError;
+	public final fun getStepsLeft ()J
+	public final fun getStepsTaken ()J
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/Budgets {
+	public static final field Companion Ldev/everydaythings/treadle/Budgets$Companion;
+	public static final field DEFAULT Ldev/everydaythings/treadle/Budgets;
+	public static final field GENEROUS Ldev/everydaythings/treadle/Budgets;
+	public fun <init> ()V
+	public fun <init> (JIIIJII)V
+	public synthetic fun <init> (JIIIJIIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDepth ()I
+	public final fun getFields ()I
+	public final fun getNumberBits ()I
+	public final fun getPatternProgram ()I
+	public final fun getPatternSteps ()J
+	public final fun getSteps ()J
+	public final fun getStringLength ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+	public final fun withDepth (I)Ldev/everydaythings/treadle/Budgets;
+	public final fun withFields (I)Ldev/everydaythings/treadle/Budgets;
+	public final fun withNumberBits (I)Ldev/everydaythings/treadle/Budgets;
+	public final fun withPatternProgram (I)Ldev/everydaythings/treadle/Budgets;
+	public final fun withPatternSteps (J)Ldev/everydaythings/treadle/Budgets;
+	public final fun withSteps (J)Ldev/everydaythings/treadle/Budgets;
+	public final fun withStringLength (I)Ldev/everydaythings/treadle/Budgets;
+}
+
+public final class dev/everydaythings/treadle/Budgets$Companion {
+}
+
+public final class dev/everydaythings/treadle/ErrorCode : java/lang/Enum {
+	public static final field AMBIGUOUS_DEFAULT Ldev/everydaythings/treadle/ErrorCode;
+	public static final field ARITY Ldev/everydaythings/treadle/ErrorCode;
+	public static final field BAD_AXIS Ldev/everydaythings/treadle/ErrorCode;
+	public static final field BAD_ESCAPE Ldev/everydaythings/treadle/ErrorCode;
+	public static final field BIDI_CONTROL Ldev/everydaythings/treadle/ErrorCode;
+	public static final field BUDGET_DEPTH Ldev/everydaythings/treadle/ErrorCode;
+	public static final field BUDGET_FIELDS Ldev/everydaythings/treadle/ErrorCode;
+	public static final field BUDGET_NUMBER_BITS Ldev/everydaythings/treadle/ErrorCode;
+	public static final field BUDGET_PATTERN_PROGRAM Ldev/everydaythings/treadle/ErrorCode;
+	public static final field BUDGET_PATTERN_STEPS Ldev/everydaythings/treadle/ErrorCode;
+	public static final field BUDGET_STEPS Ldev/everydaythings/treadle/ErrorCode;
+	public static final field BUDGET_STRING_LENGTH Ldev/everydaythings/treadle/ErrorCode;
+	public static final field CONFLICT Ldev/everydaythings/treadle/ErrorCode;
+	public static final field CONFLICTING_STAMP Ldev/everydaythings/treadle/ErrorCode;
+	public static final field Companion Ldev/everydaythings/treadle/ErrorCode$Companion;
+	public static final field DUPLICATE_NAME Ldev/everydaythings/treadle/ErrorCode;
+	public static final field FIELD_NOT_ALLOWED Ldev/everydaythings/treadle/ErrorCode;
+	public static final field HOST_FAILURE Ldev/everydaythings/treadle/ErrorCode;
+	public static final field INSTANT_SYNTAX Ldev/everydaythings/treadle/ErrorCode;
+	public static final field MISSING_REQUIRED Ldev/everydaythings/treadle/ErrorCode;
+	public static final field NO_DISJUNCT Ldev/everydaythings/treadle/ErrorCode;
+	public static final field OUT_OF_RANGE Ldev/everydaythings/treadle/ErrorCode;
+	public static final field PATTERN_MISMATCH Ldev/everydaythings/treadle/ErrorCode;
+	public static final field PATTERN_REFUSED Ldev/everydaythings/treadle/ErrorCode;
+	public static final field PATTERN_SYNTAX Ldev/everydaythings/treadle/ErrorCode;
+	public static final field RECURSION Ldev/everydaythings/treadle/ErrorCode;
+	public static final field REFERENCE_CYCLE Ldev/everydaythings/treadle/ErrorCode;
+	public static final field RESERVED_NAME Ldev/everydaythings/treadle/ErrorCode;
+	public static final field SCHEMA_MISMATCH Ldev/everydaythings/treadle/ErrorCode;
+	public static final field SELF_IMPORT Ldev/everydaythings/treadle/ErrorCode;
+	public static final field SEQUENCE_ORDER Ldev/everydaythings/treadle/ErrorCode;
+	public static final field SYNTAX Ldev/everydaythings/treadle/ErrorCode;
+	public static final field TYPE_MISMATCH Ldev/everydaythings/treadle/ErrorCode;
+	public static final field UNDECIDED Ldev/everydaythings/treadle/ErrorCode;
+	public static final field UNEXPECTED_CHARACTER Ldev/everydaythings/treadle/ErrorCode;
+	public static final field UNIT_MISMATCH Ldev/everydaythings/treadle/ErrorCode;
+	public static final field UNKNOWN_AXIS Ldev/everydaythings/treadle/ErrorCode;
+	public static final field UNKNOWN_NAME Ldev/everydaythings/treadle/ErrorCode;
+	public static final field UNKNOWN_TAG Ldev/everydaythings/treadle/ErrorCode;
+	public static final field UNKNOWN_UNIT Ldev/everydaythings/treadle/ErrorCode;
+	public static final field UNRESOLVED_IMPORT Ldev/everydaythings/treadle/ErrorCode;
+	public static final field UNTERMINATED_STRING Ldev/everydaythings/treadle/ErrorCode;
+	public static final field VOCABULARY_IN_CLAIM Ldev/everydaythings/treadle/ErrorCode;
+	public static final fun fromText (Ljava/lang/String;)Ldev/everydaythings/treadle/ErrorCode;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getText ()Ljava/lang/String;
+	public final fun isBudget ()Z
+	public fun toString ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Ldev/everydaythings/treadle/ErrorCode;
+	public static fun values ()[Ldev/everydaythings/treadle/ErrorCode;
+}
+
+public final class dev/everydaythings/treadle/ErrorCode$Companion {
+	public final fun fromText (Ljava/lang/String;)Ldev/everydaythings/treadle/ErrorCode;
+}
+
+public final class dev/everydaythings/treadle/Evaluation {
+	public final fun formulas ()Ljava/util/List;
+	public final fun getBudget ()Ldev/everydaythings/treadle/BudgetSpent;
+	public final fun getDeclarations ()Ldev/everydaythings/treadle/value/Declarations;
+	public final fun getDefinitions ()Ljava/util/Map;
+	public final fun getFound ()Ljava/util/List;
+	public final fun getFragments ()Ljava/util/List;
+	public final fun getRoot ()Ldev/everydaythings/treadle/value/Value;
+	public final fun inBaseUnits (Ldev/everydaythings/treadle/value/QuantityValue;)Ldev/everydaythings/treadle/value/NumberValue;
+	public final fun inUnit (Ldev/everydaythings/treadle/value/QuantityValue;Ljava/lang/String;)Ldev/everydaythings/treadle/value/QuantityValue;
+	public final fun meet (Ldev/everydaythings/treadle/value/Value;Ldev/everydaythings/treadle/value/Value;)Ldev/everydaythings/treadle/MeetResult;
+	public final fun quantity (DLjava/lang/String;)Ldev/everydaythings/treadle/value/Value;
+	public final fun quantity (JLjava/lang/String;)Ldev/everydaythings/treadle/value/Value;
+	public final fun quantity (Ljava/math/BigDecimal;Ljava/lang/String;)Ldev/everydaythings/treadle/value/Value;
+	public final fun quantity (Ljava/math/BigInteger;Ljava/lang/String;)Ldev/everydaythings/treadle/value/Value;
+	public final fun toHost ()Ljava/util/Map;
+	public final fun toHost (Ldev/everydaythings/treadle/ExportOptions;)Ljava/util/Map;
+	public static synthetic fun toHost$default (Ldev/everydaythings/treadle/Evaluation;Ldev/everydaythings/treadle/ExportOptions;ILjava/lang/Object;)Ljava/util/Map;
+	public final fun unansweredDemands (Ldev/everydaythings/treadle/value/Value;)Ljava/util/List;
+	public final fun verify ()Ljava/util/List;
+}
+
+public abstract interface class dev/everydaythings/treadle/ExactExport {
+	public abstract fun export (Ljava/math/BigInteger;Ljava/math/BigInteger;)Ljava/lang/Object;
+}
+
+public final class dev/everydaythings/treadle/ExportOptions {
+	public static final field Companion Ldev/everydaythings/treadle/ExportOptions$Companion;
+	public static final field OMIT Ljava/lang/Object;
+	public fun <init> ()V
+	public fun <init> (Ldev/everydaythings/treadle/ExactExport;Ldev/everydaythings/treadle/InstantExport;Ldev/everydaythings/treadle/QuantityExport;Ldev/everydaythings/treadle/SequenceExport;Ldev/everydaythings/treadle/FormulaExport;Ljava/lang/String;)V
+	public synthetic fun <init> (Ldev/everydaythings/treadle/ExactExport;Ldev/everydaythings/treadle/InstantExport;Ldev/everydaythings/treadle/QuantityExport;Ldev/everydaythings/treadle/SequenceExport;Ldev/everydaythings/treadle/FormulaExport;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getAnnotationsUnder ()Ljava/lang/String;
+	public final fun getExact ()Ldev/everydaythings/treadle/ExactExport;
+	public final fun getFormula ()Ldev/everydaythings/treadle/FormulaExport;
+	public final fun getInstant ()Ldev/everydaythings/treadle/InstantExport;
+	public final fun getQuantity ()Ldev/everydaythings/treadle/QuantityExport;
+	public final fun getSequence ()Ldev/everydaythings/treadle/SequenceExport;
+	public fun toString ()Ljava/lang/String;
+	public final fun withAnnotationsUnder (Ljava/lang/String;)Ldev/everydaythings/treadle/ExportOptions;
+	public final fun withExact (Ldev/everydaythings/treadle/ExactExport;)Ldev/everydaythings/treadle/ExportOptions;
+	public final fun withFormula (Ldev/everydaythings/treadle/FormulaExport;)Ldev/everydaythings/treadle/ExportOptions;
+	public final fun withInstant (Ldev/everydaythings/treadle/InstantExport;)Ldev/everydaythings/treadle/ExportOptions;
+	public final fun withQuantity (Ldev/everydaythings/treadle/QuantityExport;)Ldev/everydaythings/treadle/ExportOptions;
+	public final fun withSequence (Ldev/everydaythings/treadle/SequenceExport;)Ldev/everydaythings/treadle/ExportOptions;
+}
+
+public final class dev/everydaythings/treadle/ExportOptions$Companion {
+}
+
+public final class dev/everydaythings/treadle/FormulaAt {
+	public final fun getFormula ()Ldev/everydaythings/treadle/value/FormulaValue;
+	public final fun getPath ()Ljava/util/List;
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class dev/everydaythings/treadle/FormulaExport {
+	public abstract fun export (Ldev/everydaythings/treadle/value/FormulaValue;)Ljava/lang/Object;
+}
+
+public final class dev/everydaythings/treadle/Fragment {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getName ()Ljava/lang/String;
+	public final fun getPath ()Ljava/lang/String;
+	public final fun getSource ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun positionOf (I)Ldev/everydaythings/treadle/Position;
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class dev/everydaythings/treadle/HostFunction {
+	public abstract fun call (Ljava/util/List;)Ljava/lang/Object;
+}
+
+public abstract interface class dev/everydaythings/treadle/ImportResolver {
+	public abstract fun fragmentsOf (Ljava/lang/String;)Ljava/util/List;
+}
+
+public abstract interface class dev/everydaythings/treadle/InstantExport {
+	public abstract fun export (J)Ljava/lang/Object;
+}
+
+public abstract interface class dev/everydaythings/treadle/LoadCancellation {
+	public abstract fun check ()V
+}
+
+public final class dev/everydaythings/treadle/LoadOptions {
+	public fun <init> ()V
+	public fun <init> (Ldev/everydaythings/treadle/Budgets;Ljava/util/Map;Ldev/everydaythings/treadle/ImportResolver;Ljava/lang/String;Ldev/everydaythings/treadle/value/Declarations;ZLdev/everydaythings/treadle/LoadCancellation;)V
+	public synthetic fun <init> (Ldev/everydaythings/treadle/Budgets;Ljava/util/Map;Ldev/everydaythings/treadle/ImportResolver;Ljava/lang/String;Ldev/everydaythings/treadle/value/Declarations;ZLdev/everydaythings/treadle/LoadCancellation;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getBudgets ()Ldev/everydaythings/treadle/Budgets;
+	public final fun getBundleName ()Ljava/lang/String;
+	public final fun getCancellation ()Ldev/everydaythings/treadle/LoadCancellation;
+	public final fun getConstants ()Ljava/util/Map;
+	public final fun getDeclarations ()Ldev/everydaythings/treadle/value/Declarations;
+	public final fun getImports ()Ldev/everydaythings/treadle/ImportResolver;
+	public final fun getStandardLibrary ()Z
+	public fun toString ()Ljava/lang/String;
+	public final fun withBudgets (Ldev/everydaythings/treadle/Budgets;)Ldev/everydaythings/treadle/LoadOptions;
+	public final fun withBundleName (Ljava/lang/String;)Ldev/everydaythings/treadle/LoadOptions;
+	public final fun withCancellation (Ldev/everydaythings/treadle/LoadCancellation;)Ldev/everydaythings/treadle/LoadOptions;
+	public final fun withConstants (Ljava/util/Map;)Ldev/everydaythings/treadle/LoadOptions;
+	public final fun withDeclarations (Ldev/everydaythings/treadle/value/Declarations;)Ldev/everydaythings/treadle/LoadOptions;
+	public final fun withImports (Ldev/everydaythings/treadle/ImportResolver;)Ldev/everydaythings/treadle/LoadOptions;
+	public final fun withStandardLibrary (Z)Ldev/everydaythings/treadle/LoadOptions;
+}
+
+public final class dev/everydaythings/treadle/MeetResult {
+	public final fun getErrors ()Ljava/util/List;
+	public final fun getValue ()Ldev/everydaythings/treadle/value/Value;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/Position {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getColumn ()I
+	public final fun getLine ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class dev/everydaythings/treadle/QuantityExport {
+	public abstract fun export (Ldev/everydaythings/treadle/value/QuantityValue;Ljava/util/Map;)Ljava/lang/Object;
+}
+
+public final class dev/everydaythings/treadle/Run {
+	public fun <init> (Ldev/everydaythings/treadle/Evaluation;)V
+	public fun <init> (Ldev/everydaythings/treadle/Evaluation;Ljava/util/Map;)V
+	public fun <init> (Ldev/everydaythings/treadle/Evaluation;Ljava/util/Map;Ldev/everydaythings/treadle/RunOptions;)V
+	public synthetic fun <init> (Ldev/everydaythings/treadle/Evaluation;Ljava/util/Map;Ldev/everydaythings/treadle/RunOptions;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun call (Ldev/everydaythings/treadle/value/Value;Ljava/util/List;)Ldev/everydaythings/treadle/RunResult;
+	public final fun evaluate (Ldev/everydaythings/treadle/value/FormulaValue;)Ldev/everydaythings/treadle/RunResult;
+	public final fun getBudget ()Ldev/everydaythings/treadle/BudgetSpent;
+	public final fun getErrors ()Ljava/util/List;
+}
+
+public final class dev/everydaythings/treadle/RunOptions {
+	public fun <init> ()V
+	public fun <init> (Ldev/everydaythings/treadle/Budgets;)V
+	public synthetic fun <init> (Ldev/everydaythings/treadle/Budgets;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getBudgets ()Ldev/everydaythings/treadle/Budgets;
+	public fun toString ()Ljava/lang/String;
+	public final fun withBudgets (Ldev/everydaythings/treadle/Budgets;)Ldev/everydaythings/treadle/RunOptions;
+}
+
+public final class dev/everydaythings/treadle/RunResult {
+	public final fun getErrors ()Ljava/util/List;
+	public final fun getValue ()Ldev/everydaythings/treadle/value/Value;
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class dev/everydaythings/treadle/SequenceExport {
+	public abstract fun export (Ljava/util/List;)Ljava/lang/Object;
+}
+
+public final class dev/everydaythings/treadle/Span {
+	public static final field Companion Ldev/everydaythings/treadle/Span$Companion;
+	public static final field HOST_FRAGMENT_INDEX I
+	public static final field SYNTHETIC Ldev/everydaythings/treadle/Span;
+	public fun <init> (Ldev/everydaythings/treadle/Fragment;II)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBundle ()Ljava/lang/String;
+	public final fun getColumn ()I
+	public final fun getEnd ()I
+	public final fun getFragment ()Ldev/everydaythings/treadle/Fragment;
+	public final fun getFragmentIndex ()Ljava/lang/Integer;
+	public final fun getLine ()I
+	public final fun getPlaceName ()Ljava/lang/String;
+	public final fun getStart ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/Span$Companion {
+}
+
+public final class dev/everydaythings/treadle/Treadle {
+	public static final field LANGUAGE_VERSION Ljava/lang/String;
+	public static final field STANDARD_LIBRARY Ljava/util/List;
+	public static final field VERSION Ljava/lang/String;
+	public static final fun annotationsOf (Ldev/everydaythings/treadle/Evaluation;Ljava/lang/String;)Ldev/everydaythings/treadle/value/StructValue;
+	public static final fun annotationsOf (Ldev/everydaythings/treadle/value/Value;)Ldev/everydaythings/treadle/value/StructValue;
+	public static final fun annotationsOf (Ldev/everydaythings/treadle/value/Value;Ljava/lang/String;)Ldev/everydaythings/treadle/value/StructValue;
+	public static synthetic fun annotationsOf$default (Ldev/everydaythings/treadle/value/Value;Ljava/lang/String;ILjava/lang/Object;)Ldev/everydaythings/treadle/value/StructValue;
+	public static final fun bundlesIn (Ljava/util/Map;)Ljava/util/Map;
+	public static final fun checkSchema (Ldev/everydaythings/treadle/Evaluation;Ldev/everydaythings/treadle/schema/SchemaVersion;)Ljava/util/List;
+	public static final fun describeAxes (Ldev/everydaythings/treadle/Evaluation;)Ljava/util/List;
+	public static final fun describeContracts (Ldev/everydaythings/treadle/Evaluation;)Ljava/util/Map;
+	public static final fun describeDefinitions (Ldev/everydaythings/treadle/Evaluation;)Ljava/util/Map;
+	public static final fun describeType (Ldev/everydaythings/treadle/value/Value;)Ldev/everydaythings/treadle/schema/SchemaType;
+	public static final fun describeType (Ldev/everydaythings/treadle/value/Value;Ldev/everydaythings/treadle/Evaluation;)Ldev/everydaythings/treadle/schema/SchemaType;
+	public static synthetic fun describeType$default (Ldev/everydaythings/treadle/value/Value;Ldev/everydaythings/treadle/Evaluation;ILjava/lang/Object;)Ldev/everydaythings/treadle/schema/SchemaType;
+	public static final fun exact (Ljava/math/BigInteger;Ljava/math/BigInteger;)Ldev/everydaythings/treadle/value/Value;
+	public static final fun fragmentName (Ljava/lang/String;)Ljava/lang/String;
+	public static final fun fragmentName (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+	public static synthetic fun fragmentName$default (Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ljava/lang/String;
+	public static final fun fromHost (Ljava/lang/Object;)Ldev/everydaythings/treadle/value/Value;
+	public static final fun fromHost (Ljava/lang/Object;Ldev/everydaythings/treadle/Budgets;)Ldev/everydaythings/treadle/value/Value;
+	public static synthetic fun fromHost$default (Ljava/lang/Object;Ldev/everydaythings/treadle/Budgets;ILjava/lang/Object;)Ldev/everydaythings/treadle/value/Value;
+	public static final fun instant (J)Ldev/everydaythings/treadle/value/Value;
+	public static final fun isFragment (Ljava/lang/String;)Z
+	public static final fun load (Ljava/util/List;)Ldev/everydaythings/treadle/Evaluation;
+	public static final fun load (Ljava/util/List;Ldev/everydaythings/treadle/LoadOptions;)Ldev/everydaythings/treadle/Evaluation;
+	public static synthetic fun load$default (Ljava/util/List;Ldev/everydaythings/treadle/LoadOptions;ILjava/lang/Object;)Ldev/everydaythings/treadle/Evaluation;
+	public static final fun localeTags (Ldev/everydaythings/treadle/value/Value;)Ljava/util/List;
+	public static final fun orderFragments (Ljava/util/List;)Ljava/util/List;
+	public static final fun pathText (Ljava/util/List;)Ljava/lang/String;
+	public static final fun provenanceOf (Ldev/everydaythings/treadle/value/Value;)Ljava/util/List;
+	public static final fun readBundle (Ljava/nio/file/Path;)Ljava/util/List;
+	public static final fun resolveLocalized (Ldev/everydaythings/treadle/value/Value;Ljava/lang/String;)Ldev/everydaythings/treadle/value/Value;
+	public static final fun resolveLocalized (Ldev/everydaythings/treadle/value/Value;Ljava/lang/String;Ljava/lang/String;)Ldev/everydaythings/treadle/value/Value;
+	public static synthetic fun resolveLocalized$default (Ldev/everydaythings/treadle/value/Value;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ldev/everydaythings/treadle/value/Value;
+	public static final fun resolveText (Ldev/everydaythings/treadle/value/Value;Ljava/lang/String;)Ljava/lang/String;
+	public static final fun resolveText (Ldev/everydaythings/treadle/value/Value;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+	public static synthetic fun resolveText$default (Ldev/everydaythings/treadle/value/Value;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ljava/lang/String;
+	public static final fun takeDefaults (Ldev/everydaythings/treadle/value/Value;)Ldev/everydaythings/treadle/value/Value;
+	public static final fun toHost (Ldev/everydaythings/treadle/value/Value;)Ljava/lang/Object;
+	public static final fun toHost (Ldev/everydaythings/treadle/value/Value;Ldev/everydaythings/treadle/ExportOptions;)Ljava/lang/Object;
+	public static synthetic fun toHost$default (Ldev/everydaythings/treadle/value/Value;Ldev/everydaythings/treadle/ExportOptions;ILjava/lang/Object;)Ljava/lang/Object;
+	public static final fun writesSchema (Ljava/lang/String;)Z
+}
+
+public final class dev/everydaythings/treadle/TreadleError {
+	public fun <init> (Ldev/everydaythings/treadle/ErrorCode;Ljava/lang/String;Ldev/everydaythings/treadle/Span;)V
+	public fun <init> (Ldev/everydaythings/treadle/ErrorCode;Ljava/lang/String;Ldev/everydaythings/treadle/Span;Ljava/util/List;)V
+	public synthetic fun <init> (Ldev/everydaythings/treadle/ErrorCode;Ljava/lang/String;Ldev/everydaythings/treadle/Span;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun format ()Ljava/lang/String;
+	public final fun formatWithoutPlace ()Ljava/lang/String;
+	public final fun getCode ()Ldev/everydaythings/treadle/ErrorCode;
+	public final fun getMessage ()Ljava/lang/String;
+	public final fun getPath ()Ljava/lang/String;
+	public final fun getRelated ()Ljava/util/List;
+	public final fun getSpan ()Ldev/everydaythings/treadle/Span;
+	public fun hashCode ()I
+	public final fun render ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/TreadleError$Related {
+	public fun <init> (Ljava/lang/String;Ldev/everydaythings/treadle/Span;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMessage ()Ljava/lang/String;
+	public final fun getSpan ()Ldev/everydaythings/treadle/Span;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface annotation class dev/everydaythings/treadle/UnstableTreadleApi : java/lang/annotation/Annotation {
+}
+
+public final class dev/everydaythings/treadle/number/Ratio {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDenominator ()Ljava/math/BigInteger;
+	public final fun getNumerator ()Ljava/math/BigInteger;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/pattern/Pattern {
+	public static final field Companion Ldev/everydaythings/treadle/pattern/Pattern$Companion;
+	public static final fun compile (Ljava/lang/String;)Ldev/everydaythings/treadle/pattern/Pattern;
+	public static final fun compile (Ljava/lang/String;Ldev/everydaythings/treadle/pattern/PatternOptions;)Ldev/everydaythings/treadle/pattern/Pattern;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getSource ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun matches (Ljava/lang/String;)Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/pattern/Pattern$Companion {
+	public final fun compile (Ljava/lang/String;)Ldev/everydaythings/treadle/pattern/Pattern;
+	public final fun compile (Ljava/lang/String;Ldev/everydaythings/treadle/pattern/PatternOptions;)Ldev/everydaythings/treadle/pattern/Pattern;
+	public static synthetic fun compile$default (Ldev/everydaythings/treadle/pattern/Pattern$Companion;Ljava/lang/String;Ldev/everydaythings/treadle/pattern/PatternOptions;ILjava/lang/Object;)Ldev/everydaythings/treadle/pattern/Pattern;
+}
+
+public final class dev/everydaythings/treadle/pattern/PatternException : java/lang/IllegalArgumentException {
+	public final fun getCode ()Ldev/everydaythings/treadle/ErrorCode;
+	public final fun getOffset ()Ljava/lang/Integer;
+}
+
+public final class dev/everydaythings/treadle/pattern/PatternOptions {
+	public fun <init> ()V
+	public fun <init> (Ldev/everydaythings/treadle/Budgets;)V
+	public synthetic fun <init> (Ldev/everydaythings/treadle/Budgets;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getBudgets ()Ldev/everydaythings/treadle/Budgets;
+	public fun toString ()Ljava/lang/String;
+	public final fun withBudgets (Ldev/everydaythings/treadle/Budgets;)Ldev/everydaythings/treadle/pattern/PatternOptions;
+}
+
+public abstract interface class dev/everydaythings/treadle/schema/SchemaAxis {
+	public abstract fun getName ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/schema/SchemaAxis$Facet : dev/everydaythings/treadle/schema/SchemaAxis {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getKeys ()Ljava/util/List;
+	public fun getName ()Ljava/lang/String;
+	public final fun getPattern ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/schema/SchemaAxis$Measure : dev/everydaythings/treadle/schema/SchemaAxis {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBase ()Ljava/lang/String;
+	public final fun getDimension ()Ljava/util/Map;
+	public fun getName ()Ljava/lang/String;
+	public final fun getUnits ()Ljava/util/List;
+	public fun hashCode ()I
+	public final fun isDerived ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/schema/SchemaConditional {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getRequires ()Ljava/util/List;
+	public final fun getWhenPresent ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/schema/SchemaDecade {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getNumber ()Ljava/lang/Object;
+	public final fun getUnit ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/schema/SchemaDefinition {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAnnotations ()Ljava/util/Map;
+	public final fun getDocs ()Ljava/util/List;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getPath ()Ljava/lang/String;
+	public final fun getScope ()Ljava/lang/String;
+	public final fun getType ()Ldev/everydaythings/treadle/schema/SchemaType;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/schema/SchemaField {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAnnotations ()Ljava/util/Map;
+	public final fun getDocs ()Ljava/util/List;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getType ()Ldev/everydaythings/treadle/schema/SchemaType;
+	public fun hashCode ()I
+	public final fun isRequired ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/schema/SchemaKeyRule {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAxis ()Ljava/lang/String;
+	public final fun getPattern ()Ljava/lang/String;
+	public final fun getType ()Ldev/everydaythings/treadle/schema/SchemaType;
+	public fun hashCode ()I
+	public final fun isNegated ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/schema/SchemaShape {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAnnotations ()Ljava/util/Map;
+	public final fun getConditionals ()Ljava/util/List;
+	public final fun getFields ()Ljava/util/List;
+	public final fun getKeyRules ()Ljava/util/List;
+	public fun hashCode ()I
+	public final fun isClosed ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class dev/everydaythings/treadle/schema/SchemaType {
+}
+
+public final class dev/everydaythings/treadle/schema/SchemaType$All : dev/everydaythings/treadle/schema/SchemaType {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getParts ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/schema/SchemaType$AnyValue : dev/everydaythings/treadle/schema/SchemaType {
+	public static final field INSTANCE Ldev/everydaythings/treadle/schema/SchemaType$AnyValue;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/schema/SchemaType$Formula : dev/everydaythings/treadle/schema/SchemaType {
+	public static final field INSTANCE Ldev/everydaythings/treadle/schema/SchemaType$Formula;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/schema/SchemaType$Key : dev/everydaythings/treadle/schema/SchemaType {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAxis ()Ljava/lang/String;
+	public final fun getKey ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/schema/SchemaType$Keys : dev/everydaythings/treadle/schema/SchemaType {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAxis ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/schema/SchemaType$ListOf : dev/everydaythings/treadle/schema/SchemaType {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getItems ()Ljava/util/List;
+	public final fun getTail ()Ldev/everydaythings/treadle/schema/SchemaType;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/schema/SchemaType$Literal : dev/everydaythings/treadle/schema/SchemaType {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue ()Ljava/lang/Object;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/schema/SchemaType$Measure : dev/everydaythings/treadle/schema/SchemaType {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/schema/SchemaType$Pattern : dev/everydaythings/treadle/schema/SchemaType {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getSource ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/schema/SchemaType$Quantity : dev/everydaythings/treadle/schema/SchemaType {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getUnit ()Ljava/lang/String;
+	public final fun getValue ()Ljava/lang/Object;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/schema/SchemaType$Range : dev/everydaythings/treadle/schema/SchemaType {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHigh ()Ljava/lang/Object;
+	public final fun getLow ()Ljava/lang/Object;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/schema/SchemaType$Reference : dev/everydaythings/treadle/schema/SchemaType {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPath ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/schema/SchemaType$Scalar : dev/everydaythings/treadle/schema/SchemaType {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getName ()Ldev/everydaythings/treadle/value/PrimitiveType;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/schema/SchemaType$Sequence : dev/everydaythings/treadle/schema/SchemaType {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getShape ()Ldev/everydaythings/treadle/schema/SchemaShape;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/schema/SchemaType$Struct : dev/everydaythings/treadle/schema/SchemaType {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getShape ()Ldev/everydaythings/treadle/schema/SchemaShape;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/schema/SchemaType$Union : dev/everydaythings/treadle/schema/SchemaType {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getArms ()Ljava/util/List;
+	public final fun getDefaultIndex ()Ljava/lang/Integer;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/schema/SchemaType$Unknown : dev/everydaythings/treadle/schema/SchemaType {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getNote ()Ldev/everydaythings/treadle/schema/UnknownNote;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/schema/SchemaUnit {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDecade ()Ldev/everydaythings/treadle/schema/SchemaDecade;
+	public final fun getKind ()Ldev/everydaythings/treadle/value/UnitKind;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getSize ()Ljava/lang/Object;
+	public final fun getZero ()Ljava/lang/Object;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/schema/SchemaVersion {
+	public fun <init> (Ljava/lang/String;J)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getId ()Ljava/lang/String;
+	public final fun getVersion ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/schema/UnknownNote : java/lang/Enum {
+	public static final field CYCLIC Ldev/everydaythings/treadle/schema/UnknownNote;
+	public static final field ERROR Ldev/everydaythings/treadle/schema/UnknownNote;
+	public static final field FUNCTION Ldev/everydaythings/treadle/schema/UnknownNote;
+	public static final field RANGE Ldev/everydaythings/treadle/schema/UnknownNote;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/everydaythings/treadle/schema/UnknownNote;
+	public static fun values ()[Ldev/everydaythings/treadle/schema/UnknownNote;
+}
+
+public final class dev/everydaythings/treadle/value/Awaiting : dev/everydaythings/treadle/value/Value {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAnnotations ()Ljava/util/Map;
+	public final fun getConstraint ()Ldev/everydaythings/treadle/value/Value;
+	public final fun getNames ()Ljava/util/Set;
+	public final fun getProvenance ()Ljava/util/List;
+	public fun getRole ()Ldev/everydaythings/treadle/value/Role;
+	public fun getSpan ()Ldev/everydaythings/treadle/Span;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class dev/everydaythings/treadle/value/Axis {
+	public abstract fun getName ()Ljava/lang/String;
+	public abstract fun getSpan ()Ldev/everydaythings/treadle/Span;
+}
+
+public final class dev/everydaythings/treadle/value/Axis$Facet : dev/everydaythings/treadle/value/Axis {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getKeys ()Ljava/util/List;
+	public fun getName ()Ljava/lang/String;
+	public final fun getRange ()Ldev/everydaythings/treadle/value/Value;
+	public fun getSpan ()Ldev/everydaythings/treadle/Span;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/value/Axis$Measure : dev/everydaythings/treadle/value/Axis {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBase ()Ldev/everydaythings/treadle/value/UnitDeclaration;
+	public final fun getDimension ()Ljava/util/Map;
+	public fun getName ()Ljava/lang/String;
+	public fun getSpan ()Ldev/everydaythings/treadle/Span;
+	public final fun getUnits ()Ljava/util/Map;
+	public fun hashCode ()I
+	public final fun isDerived ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/value/AxisKeyValue : dev/everydaythings/treadle/value/ScalarValue {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAxis ()Ljava/lang/String;
+	public final fun getDimension ()Ljava/util/Map;
+	public final fun getKey ()Ljava/lang/String;
+	public fun getRole ()Ldev/everydaythings/treadle/value/Role;
+	public fun getSpan ()Ldev/everydaythings/treadle/Span;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/value/AxisKeysValue : dev/everydaythings/treadle/value/ConstraintValue {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAxis ()Ljava/lang/String;
+	public final fun getDimension ()Ljava/util/Map;
+	public fun getRole ()Ldev/everydaythings/treadle/value/Role;
+	public fun getSpan ()Ldev/everydaythings/treadle/Span;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/value/Binding {
+	public final fun getDocs ()Ljava/util/List;
+	public final fun getSpan ()Ldev/everydaythings/treadle/Span;
+	public final fun getValue ()Ldev/everydaythings/treadle/value/Value;
+	public final fun getWrittenSpans ()Ljava/util/List;
+	public final fun isRequired ()Z
+	public final fun isUnfilled ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/value/BooleanValue : dev/everydaythings/treadle/value/ScalarValue {
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getRole ()Ldev/everydaythings/treadle/value/Role;
+	public fun getSpan ()Ldev/everydaythings/treadle/Span;
+	public final fun getValue ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/value/Bottom : dev/everydaythings/treadle/value/Value {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getError ()Ldev/everydaythings/treadle/TreadleError;
+	public fun getRole ()Ldev/everydaythings/treadle/value/Role;
+	public fun getSpan ()Ldev/everydaythings/treadle/Span;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/value/ConditionalRequirement {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getShape ()Ldev/everydaythings/treadle/value/Value;
+	public final fun getSpan ()Ldev/everydaythings/treadle/Span;
+	public final fun getWhenPresent ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/value/ConjunctionValue : dev/everydaythings/treadle/value/ConstraintValue {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getParts ()Ljava/util/List;
+	public fun getRole ()Ldev/everydaythings/treadle/value/Role;
+	public fun getSpan ()Ldev/everydaythings/treadle/Span;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class dev/everydaythings/treadle/value/ConstraintValue : dev/everydaythings/treadle/value/Value {
+}
+
+public final class dev/everydaythings/treadle/value/Decade {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDimension ()Ljava/util/Map;
+	public final fun getNumber ()Ldev/everydaythings/treadle/value/NumberValue;
+	public final fun getUnits ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/value/Declarations {
+	public final fun get (Ljava/lang/String;)Ldev/everydaythings/treadle/value/Axis;
+	public final fun getAxes ()Ljava/util/List;
+	public final fun getContracts ()Ljava/util/Map;
+	public final fun getFacets ()Ljava/util/List;
+	public final fun unit (Ljava/lang/String;)Ldev/everydaythings/treadle/value/UnitDeclaration;
+}
+
+public final class dev/everydaythings/treadle/value/Definition {
+	public final fun getName ()Ljava/lang/String;
+	public final fun getPath ()Ljava/lang/String;
+	public final fun getSpan ()Ldev/everydaythings/treadle/Span;
+	public final fun getValue ()Ldev/everydaythings/treadle/value/Value;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/value/DisjunctionValue : dev/everydaythings/treadle/value/Value {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getArms ()Ljava/util/List;
+	public final fun getDefaults ()Ljava/util/List;
+	public fun getRole ()Ldev/everydaythings/treadle/value/Role;
+	public fun getSpan ()Ldev/everydaythings/treadle/Span;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/value/DisjunctionValue$Arm {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue ()Ldev/everydaythings/treadle/value/Value;
+	public fun hashCode ()I
+	public final fun isDefault ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/value/FormulaValue : dev/everydaythings/treadle/value/Value {
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getRole ()Ldev/everydaythings/treadle/value/Role;
+	public fun getSpan ()Ldev/everydaythings/treadle/Span;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/value/FunctionValue : dev/everydaythings/treadle/value/Value {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getName ()Ljava/lang/String;
+	public final fun getParameters ()Ljava/util/List;
+	public fun getRole ()Ldev/everydaythings/treadle/value/Role;
+	public fun getSpan ()Ldev/everydaythings/treadle/Span;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/value/InstantValue : dev/everydaythings/treadle/value/ScalarValue {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEpochMillis ()J
+	public fun getRole ()Ldev/everydaythings/treadle/value/Role;
+	public fun getSpan ()Ldev/everydaythings/treadle/Span;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class dev/everydaythings/treadle/value/KeyPredicate {
+}
+
+public final class dev/everydaythings/treadle/value/KeyPredicate$AnyKey : dev/everydaythings/treadle/value/KeyPredicate {
+	public static final field INSTANCE Ldev/everydaythings/treadle/value/KeyPredicate$AnyKey;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/value/KeyPredicate$AxisKeys : dev/everydaythings/treadle/value/KeyPredicate {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAxis ()Ldev/everydaythings/treadle/value/Axis;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/value/KeyPredicate$Excluding : dev/everydaythings/treadle/value/KeyPredicate {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPattern ()Ldev/everydaythings/treadle/pattern/Pattern;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/value/KeyPredicate$Matching : dev/everydaythings/treadle/value/KeyPredicate {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPattern ()Ldev/everydaythings/treadle/pattern/Pattern;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/value/KeyRule {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPredicate ()Ldev/everydaythings/treadle/value/KeyPredicate;
+	public final fun getShape ()Ldev/everydaythings/treadle/value/Value;
+	public final fun getSpan ()Ldev/everydaythings/treadle/Span;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class dev/everydaythings/treadle/value/KeyedValue : dev/everydaythings/treadle/value/Value {
+	public abstract fun getAnnotations ()Ljava/util/Map;
+	public abstract fun getFieldAnnotations ()Ljava/util/Map;
+	public abstract fun getFields ()Ljava/util/Map;
+	public abstract fun getKeyRules ()Ljava/util/List;
+	public abstract fun isClosed ()Z
+}
+
+public final class dev/everydaythings/treadle/value/ListValue : dev/everydaythings/treadle/value/Value {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getItems ()Ljava/util/List;
+	public fun getRole ()Ldev/everydaythings/treadle/value/Role;
+	public fun getSpan ()Ldev/everydaythings/treadle/Span;
+	public final fun getTail ()Ldev/everydaythings/treadle/value/Value;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/value/MeasureValue : dev/everydaythings/treadle/value/ConstraintValue {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDimension ()Ljava/util/Map;
+	public final fun getName ()Ljava/lang/String;
+	public fun getRole ()Ldev/everydaythings/treadle/value/Role;
+	public fun getSpan ()Ldev/everydaythings/treadle/Span;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/value/NullValue : dev/everydaythings/treadle/value/ScalarValue {
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getRole ()Ldev/everydaythings/treadle/value/Role;
+	public fun getSpan ()Ldev/everydaythings/treadle/Span;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/value/NumberValue : dev/everydaythings/treadle/value/ScalarValue {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getExact ()Ldev/everydaythings/treadle/number/Ratio;
+	public fun getRole ()Ldev/everydaythings/treadle/value/Role;
+	public fun getSpan ()Ldev/everydaythings/treadle/Span;
+	public final fun getValue ()D
+	public fun hashCode ()I
+	public final fun isExact ()Z
+	public final fun isFloat ()Z
+	public final fun isInteger ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/value/PatternValue : dev/everydaythings/treadle/value/ConstraintValue {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPattern ()Ldev/everydaythings/treadle/pattern/Pattern;
+	public fun getRole ()Ldev/everydaythings/treadle/value/Role;
+	public fun getSpan ()Ldev/everydaythings/treadle/Span;
+	public fun hashCode ()I
+	public final fun isDatum ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/value/PrimitiveType : java/lang/Enum {
+	public static final field FLOAT Ldev/everydaythings/treadle/value/PrimitiveType;
+	public static final field INSTANT Ldev/everydaythings/treadle/value/PrimitiveType;
+	public static final field INT Ldev/everydaythings/treadle/value/PrimitiveType;
+	public static final field PATTERN Ldev/everydaythings/treadle/value/PrimitiveType;
+	public static final field RATIONAL Ldev/everydaythings/treadle/value/PrimitiveType;
+	public static final field STRING Ldev/everydaythings/treadle/value/PrimitiveType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getLabel ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Ldev/everydaythings/treadle/value/PrimitiveType;
+	public static fun values ()[Ldev/everydaythings/treadle/value/PrimitiveType;
+}
+
+public final class dev/everydaythings/treadle/value/QuantityValue : dev/everydaythings/treadle/value/ScalarValue {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDimension ()Ljava/util/Map;
+	public final fun getNumber ()Ldev/everydaythings/treadle/value/NumberValue;
+	public final fun getPowers ()Ljava/util/Map;
+	public fun getRole ()Ldev/everydaythings/treadle/value/Role;
+	public fun getSpan ()Ldev/everydaythings/treadle/Span;
+	public final fun getUnit ()Ljava/lang/String;
+	public final fun getUnits ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/value/RangeValue : dev/everydaythings/treadle/value/ConstraintValue {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHigh ()Ldev/everydaythings/treadle/value/Value;
+	public final fun getLow ()Ldev/everydaythings/treadle/value/Value;
+	public fun getRole ()Ldev/everydaythings/treadle/value/Role;
+	public fun getSpan ()Ldev/everydaythings/treadle/Span;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/value/Role : java/lang/Enum {
+	public static final field CLAIM Ldev/everydaythings/treadle/value/Role;
+	public static final field VOCABULARY Ldev/everydaythings/treadle/value/Role;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/everydaythings/treadle/value/Role;
+	public static fun values ()[Ldev/everydaythings/treadle/value/Role;
+}
+
+public abstract interface class dev/everydaythings/treadle/value/ScalarValue : dev/everydaythings/treadle/value/Value {
+}
+
+public final class dev/everydaythings/treadle/value/SequenceValue : dev/everydaythings/treadle/value/KeyedValue {
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getAnnotations ()Ljava/util/Map;
+	public fun getFieldAnnotations ()Ljava/util/Map;
+	public fun getFields ()Ljava/util/Map;
+	public fun getKeyRules ()Ljava/util/List;
+	public fun getRole ()Ldev/everydaythings/treadle/value/Role;
+	public fun getSpan ()Ldev/everydaythings/treadle/Span;
+	public fun hashCode ()I
+	public fun isClosed ()Z
+	public final fun isWrittenEmpty ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/value/StringValue : dev/everydaythings/treadle/value/ScalarValue {
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getRole ()Ldev/everydaythings/treadle/value/Role;
+	public fun getSpan ()Ldev/everydaythings/treadle/Span;
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/value/StructValue : dev/everydaythings/treadle/value/KeyedValue {
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getAnnotations ()Ljava/util/Map;
+	public final fun getConditionals ()Ljava/util/List;
+	public final fun getDefinitions ()Ljava/util/Map;
+	public fun getFieldAnnotations ()Ljava/util/Map;
+	public fun getFields ()Ljava/util/Map;
+	public fun getKeyRules ()Ljava/util/List;
+	public final fun getProvenance ()Ljava/util/List;
+	public fun getRole ()Ldev/everydaythings/treadle/value/Role;
+	public fun getSpan ()Ldev/everydaythings/treadle/Span;
+	public fun hashCode ()I
+	public fun isClosed ()Z
+	public final fun isWrittenEmpty ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/value/Top : dev/everydaythings/treadle/value/Value {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAnnotations ()Ljava/util/Map;
+	public final fun getProvenance ()Ljava/util/List;
+	public fun getRole ()Ldev/everydaythings/treadle/value/Role;
+	public fun getSpan ()Ldev/everydaythings/treadle/Span;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/value/TypeValue : dev/everydaythings/treadle/value/ConstraintValue {
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getRole ()Ldev/everydaythings/treadle/value/Role;
+	public fun getSpan ()Ldev/everydaythings/treadle/Span;
+	public final fun getType ()Ldev/everydaythings/treadle/value/PrimitiveType;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/value/UnitDeclaration {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDecade ()Ldev/everydaythings/treadle/value/Decade;
+	public final fun getDimension ()Ljava/util/Map;
+	public final fun getKind ()Ldev/everydaythings/treadle/value/UnitKind;
+	public final fun getMeasure ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getSize ()Ldev/everydaythings/treadle/value/NumberValue;
+	public final fun getZero ()Ldev/everydaythings/treadle/value/NumberValue;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/everydaythings/treadle/value/UnitKind : java/lang/Enum {
+	public static final field LINEAR Ldev/everydaythings/treadle/value/UnitKind;
+	public static final field LOGARITHMIC Ldev/everydaythings/treadle/value/UnitKind;
+	public static final field OFFSET Ldev/everydaythings/treadle/value/UnitKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/everydaythings/treadle/value/UnitKind;
+	public static fun values ()[Ldev/everydaythings/treadle/value/UnitKind;
+}
+
+public final class dev/everydaythings/treadle/value/UnitPart {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPower ()I
+	public final fun getUnit ()Ldev/everydaythings/treadle/value/UnitDeclaration;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class dev/everydaythings/treadle/value/Value {
+	public abstract fun getRole ()Ldev/everydaythings/treadle/value/Role;
+	public abstract fun getSpan ()Ldev/everydaythings/treadle/Span;
+	public fun isAnswer ()Z
+}
+
