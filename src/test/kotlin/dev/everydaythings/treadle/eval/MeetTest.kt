@@ -119,9 +119,10 @@ class MeetTest {
             assertWrittenAgainst(evaluation, "pancakes", "step")
             return evaluation
         }
-        // A field a later claim adds where a key rule's alternatives and a literal of the shape meet.
+        // A field a later claim adds where a key rule's alternatives meet what an earlier claim gave.
         metAgain(
-            "$step\n#recipe: #step & { method: { mix: { time: 5 } } }\npancakes: #recipe & { method: { mix: { note: \"gently\" } } }",
+            "$step\n#recipe: #step & { serves?: #int }\n" +
+                "pancakes: #recipe & { method: { mix: { time: 5 } } } & { method: { mix: { note: \"gently\" } } }",
             mapOf("method" to mapOf("mix" to mapOf("note" to "gently", "time" to 5L))),
         ).assertClean()
         // An edit of what the shape gives, beneath an alternative of a list or a struct.
@@ -274,7 +275,7 @@ class MeetTest {
     @Test
     fun `a claim's data its shape refused is not offered to the shape again`() {
         val step = "#step: { note?: #string, time?: #int, pattern`[a-z]+`: (#step | #int) }"
-        val refused = loadOne("$step\n#recipe: #step & { garnish?: { stir: \"x\" } }\npancakes: #recipe & {}")
+        val refused = loadOne("$step\n#recipe: #step & { serves?: #int }\npancakes: #recipe & { garnish: { stir: \"x\" } }")
         assertEquals(listOf("pancakes.garnish: no arm of #step | #int admits { stir } — #step refuses `stir`"), refused.messages())
         assertWrittenAgainst(refused, "pancakes", "recipe")
         assertWrittenAgainst(refused, "pancakes", "step")

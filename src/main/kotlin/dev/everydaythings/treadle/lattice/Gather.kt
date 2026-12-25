@@ -234,6 +234,10 @@ internal class Gather(private val meet: Meet) {
         val contribution: Contribution? = null,
     ) {
         val closed: Boolean get() = value?.isClosed == true
+
+        /** Whether it is a shape that names [key], its [field], or a claim one of whose shapes does (SPEC §4.2). */
+        fun names(key: String, field: Binding): Boolean =
+            if (role == Role.VOCABULARY) !field.annotationsOnly else (value as? StructValue)?.shapeKeys?.contains(key) == true
     }
 
     /** One gather of [terms] into a container whose role is [role]. */
@@ -487,10 +491,12 @@ internal class Gather(private val meet: Meet) {
             return rules.filter { it.first in claiming }
         }
 
-        /** The key rules with a shape that judge [key]'s [fields] in a claim, but those every claim naming it carried already (SPEC §4.2). */
+        /** The key rules with a shape that judge [key]'s [fields] in a claim, none where a shape names it, but those every claim naming it
+         * carried already (SPEC §4.2). */
         private fun judging(key: String, fields: List<Naming>): List<Pair<KeyRule, Int>> {
             if (role != Role.CLAIM ||
-                fields.all { it.field.annotationsOnly || it.field.isWrittenOnlyByMalformedEntries }
+                fields.all { it.field.annotationsOnly || it.field.isWrittenOnlyByMalformedEntries } ||
+                fields.any { naming -> terms[naming.order.term].names(key, naming.field) }
             ) {
                 return emptyList()
             }

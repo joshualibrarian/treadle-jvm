@@ -429,7 +429,7 @@ internal class DisjunctionMeet(private val meet: Meet) {
 
     /** A ⊥ that the shape of a key rule of [container] claiming [key] is, which the field it judges holds, said already (SPEC §12.2). */
     private fun faultOfRules(container: KeyedValue, key: String): Bottom? =
-        rulesClaiming(container.keyRules, key, budget).firstNotNullOfOrNull { rule -> rule.shapeThunk?.let(meet.readToCompare) as? Bottom }
+        rulesClaiming(container, key, budget).firstNotNullOfOrNull { rule -> rule.shapeThunk?.let(meet.readToCompare) as? Bottom }
 
     /** A field or item of [container]: a shape's read guarded, as it may describe a shape still being built (SPEC §3.2). */
     private fun read(container: Value, thunk: Thunk): Value? = if (container.role == Role.VOCABULARY) {

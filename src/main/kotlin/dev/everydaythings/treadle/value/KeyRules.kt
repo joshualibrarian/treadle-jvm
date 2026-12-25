@@ -80,8 +80,8 @@ public class KeyRule internal constructor(
     override fun toString(): String = "${predicate.spelling}: ${shapeThunk?.shown ?: "_"}"
 }
 
-/** A literal as it was bound, by identity, and the names it writes, which its own key rules leave to it (SPEC §4.2). */
-internal class LiteralId(val names: () -> Set<String> = { emptySet() })
+/** A literal as it was bound, by identity: of its key rules, the first a name passes decides (SPEC §4.2). */
+internal class LiteralId
 
 /** Which field names a key rule admits. */
 public sealed interface KeyPredicate {

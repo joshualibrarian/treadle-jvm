@@ -118,7 +118,7 @@ internal class LiteralBinding(
 
     /** Of each literal's key rules, the first to admit a name applies (SPEC §4.2). */
     private val fields = linkedMapOf<String, Binding>()
-    private val id = LiteralId { fields.keys }
+    private val id = LiteralId()
 
     /** The container the literal builds: [fields], then settled with what its generators give. */
     private var container: Map<String, Binding> = fields
