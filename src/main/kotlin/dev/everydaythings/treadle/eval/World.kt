@@ -3,6 +3,7 @@ package dev.everydaythings.treadle.eval
 import dev.everydaythings.treadle.Budgets
 import dev.everydaythings.treadle.Fragment
 import dev.everydaythings.treadle.Span
+import dev.everydaythings.treadle.TagParser
 import dev.everydaythings.treadle.Term
 import dev.everydaythings.treadle.TreadleError
 import dev.everydaythings.treadle.annotationPath
@@ -31,8 +32,8 @@ import dev.everydaythings.treadle.value.Value
 import dev.everydaythings.treadle.value.identitySet
 import java.util.IdentityHashMap
 
-/** What a load decides once and every run of it shares. */
-internal class World : Written {
+/** What a load decides once and every run of it shares: among it, the host's [tags] (SPEC §8.1). */
+internal class World(val tags: Map<String, TagParser> = emptyMap()) : Written {
     /** Where the document writes its edits, whose data no `=` replaces (SPEC §9). */
     val editsWritten = arrayListOf<Span>()
 
@@ -64,6 +65,10 @@ internal class World : Written {
 
     /** Each definition as the contracts read it, apart from the claims' reading (SPEC §10.3): a contract naming one reflects as it. */
     var contractDefinitions: Map<String, Definition> = emptyMap()
+
+    /** Each definition's value a reference placed where it reads it, met from more than one entry and so written nowhere, by identity, with
+     * the definition it read: its provenance, as a struct's names the definition it was written against (SPEC §4.5). */
+    val definitionsRead: MutableMap<Value, Definition> = IdentityHashMap()
 
     /** Where each field a comprehension or a conditional entry gave holds its value: no field written under a literal name (SPEC §3.5). */
     private val generatedValues: MutableSet<Span> = hashSetOf()

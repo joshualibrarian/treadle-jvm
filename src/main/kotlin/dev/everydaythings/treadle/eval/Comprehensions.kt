@@ -4,8 +4,6 @@ import dev.everydaythings.treadle.Budget
 import dev.everydaythings.treadle.ErrorCode
 import dev.everydaythings.treadle.Span
 import dev.everydaythings.treadle.grouped
-import dev.everydaythings.treadle.keyText
-import dev.everydaythings.treadle.pathJoin
 import dev.everydaythings.treadle.syntax.Binary
 import dev.everydaythings.treadle.syntax.BinaryOp
 import dev.everydaythings.treadle.syntax.EachItem
@@ -54,16 +52,19 @@ internal class Comprehensions(private val evaluator: Evaluator) {
         named: String,
         into: MutableMap<String, Binding>,
         failures: MutableList<Pair<Generator, Bottom>>,
+        /** A round's field at a key, as one of the entries of its name the literal writes. */
+        contributed: (String, Binding) -> Binding,
     ): Bottom? {
         val generated = linkedMapOf<String, Binding>()
 
-        // A key two rounds generate is a duplicate, never last-wins (SPEC §2.2).
-        fun emit(fields: Map<String, Binding>) = fields.forEach { (key, field) ->
+        // A key two rounds generate is one field, their values met (SPEC §2.2, §7.2).
+        fun emit(fields: Map<String, Binding>) = fields.forEach { (key, written) ->
+            val field = contributed(key, written)
             val earlier = generated[key]?.writtenByMalformedEntry
             // A field a well-formed entry gives is one the load creates; a malformed entry's creates none (SPEC §11, §12.2).
             if (earlier == null && !field.writtenByMalformedEntry && !budget.field()) return@forEach
-            if (generated.putOnce(key, field, earlier, field.writtenByMalformedEntry) == Repeat.DUPLICATE) {
-                evaluator.duplicate(keyText(key), pathJoin(named, key), field.places.keySpan ?: field.span)
+            generated.putEntry(key, field, earlier, field.writtenByMalformedEntry) { met, next ->
+                evaluator.meet.gather.joined(key, met, next, role)
             }
         }
 

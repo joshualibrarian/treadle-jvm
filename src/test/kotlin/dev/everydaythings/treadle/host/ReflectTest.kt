@@ -233,6 +233,22 @@ class ReflectTest {
     }
 
     @Test
+    fun `a union holds by its path a definition another fragment meets, as one it is written with`() {
+        val definitions = describeDefinitions(
+            loadOf(
+                "schema" to
+                    "#target: (#least | #best)\n#least: ~duration & 0s..\n#best: \"best\"\n#span: ~duration\n#within: (#span | #best)",
+                "locale/en" to "#least: { @name: { full: \"At least\" } }",
+                "more" to "#span: 0s..",
+                standardLibrary = true,
+            ).assertClean(),
+        )
+        fun arms(path: String) = assertIs<SchemaType.Union>(definitions.getValue(path).type).arms
+        assertEquals(listOf(SchemaType.Reference("#least"), SchemaType.Reference("#best")), arms("#target"), "annotated in a locale")
+        assertEquals(listOf(SchemaType.Reference("#span"), SchemaType.Reference("#best")), arms("#within"), "narrowed in another fragment")
+    }
+
+    @Test
     fun `a value that is a definition but for what annotations say reflects as that definition, what they say beside it`() {
         val definitions = describeDefinitions(
             loadOne(

@@ -26,6 +26,7 @@ import dev.everydaythings.treadle.syntax.NameKey
 import dev.everydaythings.treadle.syntax.Reference
 import dev.everydaythings.treadle.syntax.RequirementEntry
 import dev.everydaythings.treadle.syntax.UseEntry
+import dev.everydaythings.treadle.syntax.bindingEntries
 import dev.everydaythings.treadle.syntax.children
 import dev.everydaythings.treadle.syntax.expressions
 import dev.everydaythings.treadle.syntax.meetOperands
@@ -54,7 +55,7 @@ internal class CallGraph(private val errors: Errors, private val budget: Budget,
     /** Reports each cycle once, returning its error for every function on it, keyed by body. */
     fun check(documents: List<Document>): Map<Expr, TreadleError> {
         // Every fragment's root is one scope (SPEC §2.7).
-        val root = documents.flatMap { declaredOnce(it.entries) }
+        val root = documents.flatMap { bindingEntries(it.entries) }
         visitEntries(root, level(null, root), null)
         return cycles()
     }
@@ -108,7 +109,7 @@ internal class CallGraph(private val errors: Errors, private val budget: Budget,
                         // One stack frame per level of nesting, not per entry.
                         val literals = containers[name]
                         if (walked.add(name) && literals != null) {
-                            val inside = literals.flatMap { declaredOnce(it.entries) }
+                            val inside = literals.flatMap { bindingEntries(it.entries) }
                             visitEntries(inside, level(scope, inside), caller)
                         }
                     }
@@ -118,17 +119,6 @@ internal class CallGraph(private val errors: Errors, private val budget: Budget,
                 is GeneratorEntry -> visitGenerator(entry, scope, caller)
             }
         }
-    }
-
-    /** Drops repeated declarations, which bind nothing (SPEC §2.2); a malformed one makes none (SPEC §12.2). */
-    private fun declaredOnce(entries: List<Entry>): List<Entry> {
-        // The entry that declares each name: the first well-formed one, else the first malformed one.
-        val declaring = hashMapOf<FieldName, Entry>()
-        for (entry in entries) {
-            val name = entry.fieldName() ?: continue
-            declaring.putOnce(name, entry, declaring[name]?.isMalformed(), entry.isMalformed())
-        }
-        return entries.filter { entry -> entry.fieldName()?.let { declaring[it] === entry } ?: true }
     }
 
     private fun Entry.isMalformed(): Boolean = this is Field && isMalformed
@@ -168,7 +158,7 @@ internal class CallGraph(private val errors: Errors, private val budget: Budget,
                 }
                 expression.children().forEach { visitExpression(it, scope, caller) }
             }
-            is ContainerLiteral -> declaredOnce(expression.entries).let { visitEntries(it, level(scope, it), caller) }
+            is ContainerLiteral -> bindingEntries(expression.entries).let { visitEntries(it, level(scope, it), caller) }
             is EachItem -> visitIteration(expression, scope, caller)
             // A function that is no field's value has no name to be called by, so its body's calls add no edge.
             is FunctionLiteral -> visitExpression(expression.body, expression.bodyScope(scope), null)

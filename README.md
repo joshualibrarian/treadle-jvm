@@ -9,7 +9,7 @@ treadle is four repositories:
 - [treadle-jvm](https://github.com/joshualibrarian/treadle-jvm): the Kotlin implementation for the JVM, on Maven Central as `dev.everydaythings:treadle`.
 - [heddle](https://github.com/joshualibrarian/heddle): the plugin for IntelliJ-based IDEs, listed in the IDE as **Treadle**.
 
-The language itself — what it is for, how a document is written, what one means — lives in the treadle repository: its README introduces it, its TUTORIAL.md teaches it, and its SPEC.md specifies it. A § below is a section of that specification. treadle-jvm is versioned with the language to the minor: treadle-jvm 0.9 implements treadle 0.9, and for every case in that version's conformance suite gives the value and the errors the case expects, as treadle-js does. Its patch number is its own.
+The language itself — what it is for, how a document is written, what one means — lives in the treadle repository: its README introduces it, its TUTORIAL.md teaches it, and its SPEC.md specifies it. A § below is a section of that specification. treadle-jvm is versioned with the language to the minor: treadle-jvm 0.10 implements treadle 0.10, and for every case in that version's conformance suite gives the value and the errors the case expects, as treadle-js does. Its patch number is its own.
 
 treadle-jvm is a library, with no command line. To check or export a document from a shell, use the `treadle` command that comes with treadle-js (`npm install --global treadle-js`).
 
@@ -18,7 +18,7 @@ treadle-jvm is a library, with no command line. To check or export a document fr
 treadle-jvm is on Maven Central, as `dev.everydaythings:treadle`:
 
 ```kotlin
-dependencies { implementation("dev.everydaythings:treadle:0.9.0") }
+dependencies { implementation("dev.everydaythings:treadle:0.10.0") }
 ```
 
 Here is a document, `kitchen.treadle`: a shape for a recipe, and a recipe written against it.
@@ -130,13 +130,14 @@ and takes a `LoadOptions`:
 - `bundleName` — this bundle's own name, so that a `use` of itself is refused.
 - `declarations` — declarations the host adds to the bundle's own: another load's, such as those of a fragment `~environment: ["dev", "prod"]` that the host keeps for itself.
 - `standardLibrary` — `false` to load the fragments alone, or with `STANDARD_LIBRARY` in front of them, which loads as the library does.
+- `tags` — the host's own tags (§8.1), each by its name, with a `TagParser` that gives a payload's canonical text, or null where the text is no payload of the tag. The load's runs read them too, so `mapOf("sku" to TagParser { … })` makes `` sku`ab-12` `` a `#sku`; a tag with a name no definition may have, or a primitive type's, makes `load` throw an `IllegalArgumentException`.
 - `cancellation` — a `LoadCancellation`, asked now and then as the load spends its steps whether to go on: return to let it go on, or throw to cancel it, an `InterruptedException` or an unchecked exception, and `load` throws what yours threw. An editor passes its own check, such as IntelliJ's `ProgressManager::checkCanceled`, so typing interrupts a long load.
 
 An `Evaluation` and its runs are used from one thread at a time. Your own code — the `imports` resolver, the `cancellation`, a `Lazy`, a `Supplier` or a `HostFunction` among the constants or a run's answers, and `ExportOptions`' functions — runs on the thread that called treadle, and each call of it is made once, even where treadle does the work again on a thread with a wider stack (§11): a resolver may read what its thread holds, such as an IDE's read lock. Where your thread is interrupted while treadle works on the wider stack, that work stops, and the call throws your `InterruptedException` with the thread's interrupt flag still set.
 
 ### Reading the value
 
-**`value.toHost(options)`** is export (§12.1): the value as plain JVM data — `Map`, `List`, `String`, `Long` or `BigInteger`, `Double`, `Boolean` and `null` — with what describes left behind, defaults taken, and exact numbers kept exact: a fraction crosses as its text, `"1/3"`. A quantity crosses as `{value, unit}`, an axis's key as its text, `"mmHg"`, and an instant as its POSIX milliseconds. To take any of these through a function of your own, give `ExportOptions` an `exact`, a `quantity` (which also receives the power of each of its units, `{km=1, h=-1}`) or an `instant`; `sequence` receives a sequence's fields in order; `formula` decides what a formula exports as. Each is a `fun interface` (`ExactExport`, `QuantityExport`, `InstantExport`, `SequenceExport`, `FormulaExport`), so a lambda gives one in Kotlin or Java. A `Map` keeps a struct's order, so a struct needs no function of its own. `annotationsUnder` exports each struct's and sequence's annotations under a key you name, and a function of yours returns `ExportOptions.OMIT` to leave its part out. A value nothing of which crosses, a shape or ⊥, exports as `ExportOptions.OMIT` itself; `evaluation.toHost()` gives the root's map, or null where the root is ⊥.
+**`value.toHost(options)`** is export (§12.1): the value as plain JVM data — `Map`, `List`, `String`, `Long` or `BigInteger`, `Double`, `Boolean` and `null` — with what describes left behind, defaults taken, and exact numbers kept exact: a fraction crosses as its text, `"1/3"`. A quantity crosses as `{value, unit}`, an axis's key as its text, `"mmHg"`, an instant as its POSIX milliseconds, and a colour as its canonical text, `"#ff8800"`. To take any of these through a function of your own, give `ExportOptions` an `exact`, a `quantity` (which also receives the power of each of its units, `{km=1, h=-1}`) or an `instant`; `sequence` receives a sequence's fields in order; `formula` decides what a formula exports as. Each is a `fun interface` (`ExactExport`, `QuantityExport`, `InstantExport`, `SequenceExport`, `FormulaExport`), so a lambda gives one in Kotlin or Java. A `Map` keeps a struct's order, so a struct needs no function of its own. `annotationsUnder` exports each struct's and sequence's annotations under a key you name, and a function of yours returns `ExportOptions.OMIT` to leave its part out. A value nothing of which crosses, a shape or ⊥, exports as `ExportOptions.OMIT` itself; `evaluation.toHost()` gives the root's map, or null where the root is ⊥.
 
 What the `locale/` fragments write is stamped with their locales (§6.3), and crosses as its variants side by side — `name={en=Pancakes, es=Tortitas}`. A host reads the one for its reader with **`resolveText(value, tag)`**, or `resolveLocalized` for a value that is not text, by the lookup §6.4 requires: `zh-Hant-TW`, then `zh-Hant`, then `zh`, then a `lastResort` tag where one is given; where none of a value's locales fits, null. Text is what `#text` says it is: a string, which serves every reader; a value `~locale` stamped; or a struct written by hand with a string for each `#localeTag`, `{ en: "Pancakes", es: "Tortitas" }`. Any other value, `{ w: 1, h: 2 }` among them, `resolveLocalized` gives as it is. Both read a treadle `Value`, which knows what `~locale` stamped, so a host resolves before it exports. `localeTags(value)` lists the locales a value is written in, none for any other:
 
@@ -259,6 +260,9 @@ Some things have other names or shapes in SPEC or in treadle-js, and each implem
 | by its type: an `Int`, a `Long`, a `BigInteger` or a `BigDecimal` exact, a `Double` or a `Float` a float | what the host hands in (§12.6) | a JavaScript number exact where it is whole, `-0` as 0 and `2 ** 53` among them, unless its contract asks for `#float`, and a float where it has a fraction; a `bigint` exact |
 | a `Lazy` or a `Supplier`, read only if the document reads it | an answer (§10.2) | a getter, read only where the document reads its name |
 | `evaluation.quantity(value, unit)` | a quantity the host makes (§12.6) | `quantity(value, unit)`, which needs no evaluation |
+| `color(text)` | a colour the host makes (§8.4, §12.6) | `color(text)` |
+| `LoadOptions.tags`, each a `TagParser` | the host's own tags (§8.1) | `declarations.tags`, each parser a function |
+| `tagged(tag, text)` | a value of its own tag the host makes, from its canonical text (§8.1, §12.6) | `tagged(tag, text)` |
 | `Budgets.DEFAULT` | the default budgets (§11) | `DEFAULT_BUDGETS` |
 | `Budgets.GENEROUS` | — | none: raise the budgets you need |
 | `LoadOptions.cancellation` | — | none: a JavaScript host stops a load by ending the worker it runs in |

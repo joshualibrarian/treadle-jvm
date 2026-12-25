@@ -28,6 +28,8 @@ import dev.everydaythings.treadle.value.Role
 import dev.everydaythings.treadle.value.SequenceValue
 import dev.everydaythings.treadle.value.StringValue
 import dev.everydaythings.treadle.value.StructValue
+import dev.everydaythings.treadle.value.TagTypeValue
+import dev.everydaythings.treadle.value.TaggedValue
 import dev.everydaythings.treadle.value.Top
 import dev.everydaythings.treadle.value.TypeValue
 import dev.everydaythings.treadle.value.Value
@@ -356,9 +358,11 @@ class MeetLawsTest {
             is BooleanValue -> value.value.toString()
             is NullValue -> "null"
             is InstantValue -> "instant ${value.epochMillis}"
+            is TaggedValue -> "${value.tag} ${value.text}"
             // A point or a level and an amount that meet are one value, spelled as the left operand is (SPEC §6.2).
             is QuantityValue -> "${evaluation.inBaseUnits(value)?.let(::number)} ${value.dimension.toSortedMap()}"
             is TypeValue -> "#${value.type.label}"
+            is TagTypeValue -> "#${value.tag}"
             is RangeValue -> "${value.low?.let { of(it, depth) }.orEmpty()}..${value.high?.let { of(it, depth) }.orEmpty()}"
             is PatternValue -> "pattern`${value.pattern.source}`${if (value.isDatum) " datum" else ""}"
             is MeasureValue -> "~${value.name}"

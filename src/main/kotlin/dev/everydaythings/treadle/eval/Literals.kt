@@ -6,8 +6,10 @@ import dev.everydaythings.treadle.TreadleError
 import dev.everydaythings.treadle.clipped
 import dev.everydaythings.treadle.definitionPath
 import dev.everydaythings.treadle.itemPath
+import dev.everydaythings.treadle.listed
 import dev.everydaythings.treadle.number.floatOf
 import dev.everydaythings.treadle.quoted
+import dev.everydaythings.treadle.syntax.COLOR_TAG
 import dev.everydaythings.treadle.syntax.CORE_TAGS
 import dev.everydaythings.treadle.syntax.ContainerLiteral
 import dev.everydaythings.treadle.syntax.EachItem
@@ -16,6 +18,7 @@ import dev.everydaythings.treadle.syntax.FloatLiteral
 import dev.everydaythings.treadle.syntax.INSTANT_TAG
 import dev.everydaythings.treadle.syntax.IntegerLiteral
 import dev.everydaythings.treadle.syntax.ListLiteral
+import dev.everydaythings.treadle.syntax.PATTERN_TAG
 import dev.everydaythings.treadle.syntax.QuantityLiteral
 import dev.everydaythings.treadle.syntax.SequenceLiteral
 import dev.everydaythings.treadle.syntax.StringLiteral
@@ -23,6 +26,7 @@ import dev.everydaythings.treadle.syntax.StructLiteral
 import dev.everydaythings.treadle.syntax.TaggedLiteral
 import dev.everydaythings.treadle.syntax.holdsOnlyAnnotations
 import dev.everydaythings.treadle.syntax.refusedBy
+import dev.everydaythings.treadle.taggedText
 import dev.everydaythings.treadle.tailPath
 import dev.everydaythings.treadle.value.AxisKeyValue
 import dev.everydaythings.treadle.value.BooleanValue
@@ -38,6 +42,7 @@ import dev.everydaythings.treadle.value.Scope
 import dev.everydaythings.treadle.value.SequenceValue
 import dev.everydaythings.treadle.value.StringValue
 import dev.everydaythings.treadle.value.StructValue
+import dev.everydaythings.treadle.value.TaggedValue
 import dev.everydaythings.treadle.value.Thunk
 import dev.everydaythings.treadle.value.Value
 import dev.everydaythings.treadle.value.bottom
@@ -72,11 +77,12 @@ internal class Literals(private val evaluator: Evaluator) {
 
     /** Its tag judged first, whatever its payload reads; then its payload interpolated to a string, read by its tag (SPEC §8.1, §10.4). */
     fun tagged(literal: TaggedLiteral, scope: Scope, role: Role): Value {
-        if (literal.tag !in CORE_TAGS) {
+        val hostTags = evaluator.world.tags
+        if (literal.tag !in CORE_TAGS && literal.tag !in hostTags) {
             return Bottom.of(
                 ErrorCode.UNKNOWN_TAG,
                 literal.span,
-                "${quoted(literal.tag)} names no tag — the tags are ${CORE_TAGS.joinToString(" and ") { "`$it`" }}",
+                "${quoted(literal.tag)} names no tag — the tags are ${listed((CORE_TAGS + hostTags.keys).map { "`$it`" }, last = " and ")}",
             )
         }
         val payload = evaluator.evaluate(literal.payload, scope, role)
@@ -97,9 +103,27 @@ internal class Literals(private val evaluator: Evaluator) {
                 is InstantReading.Refused -> Bottom.of(ErrorCode.INSTANT_SYNTAX, literal.span, reading.why)
             }
         }
+        if (literal.tag != PATTERN_TAG) return heldByText(literal, text, role)
         return when (val compiled = evaluator.compiledPattern(text, literal.span)) {
             is Compiled.Ok -> PatternValue(compiled.pattern, span = literal.span, role = role)
             is Compiled.Refused -> Bottom(literal.refusedBy(text, compiled.refusal))
+        }
+    }
+
+    /** A colour, or a value of a host's tag, read from its payload [text]: ⊥ where it is none of the tag's, or the parser cannot answer (SPEC §8.1, §8.4). */
+    private fun heldByText(literal: TaggedLiteral, text: String, role: Role): Value {
+        val tag = literal.tag
+        val written = taggedText(tag, text)
+        val canonical = try {
+            canonicalText(tag, text, evaluator.world.tags)
+        } catch (failure: Exception) {
+            val reason = runCatching { failure.message }.getOrNull()
+            return Bottom.of(ErrorCode.HOST_FAILURE, literal.span, "the host could not read $written" + reason?.let { " — $it" }.orEmpty())
+        }
+        return when {
+            canonical != null -> TaggedValue(tag, canonical, literal.span, role)
+            tag == COLOR_TAG -> Bottom.of(ErrorCode.COLOR_SYNTAX, literal.span, "$written is not a colour — $COLOR_HINT")
+            else -> Bottom.of(ErrorCode.TAG_SYNTAX, literal.span, "$written is no payload of the host's tag ${quoted(tag)}")
         }
     }
 
@@ -171,7 +195,7 @@ internal class Literals(private val evaluator: Evaluator) {
         // A definition's literal reads the definition as the container holds it, an edit's replacement's where one replaced it (SPEC §9).
         val definitions = evaluator.binder.collectDefinitions(literal.entries, { name -> place?.definition(name) }, within) {
             fields ?: inner
-        }
+        }.mapValues { (_, declared) -> evaluator.meet.composed(declared) }
         // A read selects a field and lands it elsewhere, so the definitions beside it are the load's to sweep (SPEC §3.5, §12.2).
         if (selected.isNotEmpty() && evaluator.moment.answers == null) {
             definitions.forEach { (name, definition) ->

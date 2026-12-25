@@ -4,21 +4,26 @@ import dev.everydaythings.treadle.Budget
 import dev.everydaythings.treadle.ErrorCode
 import dev.everydaythings.treadle.Judging
 import dev.everydaythings.treadle.Span
+import dev.everydaythings.treadle.TreadleError
 import dev.everydaythings.treadle.annotationPath
 import dev.everydaythings.treadle.definitionPath
 import dev.everydaythings.treadle.itemPath
+import dev.everydaythings.treadle.keyText
 import dev.everydaythings.treadle.pathJoin
+import dev.everydaythings.treadle.quoted
 import dev.everydaythings.treadle.tailPath
 import dev.everydaythings.treadle.value.Admission
 import dev.everydaythings.treadle.value.Axis
 import dev.everydaythings.treadle.value.Binding
 import dev.everydaythings.treadle.value.Bottom
+import dev.everydaythings.treadle.value.Contribution
 import dev.everydaythings.treadle.value.Definition
 import dev.everydaythings.treadle.value.FieldPlaces
 import dev.everydaythings.treadle.value.KeyPredicate
 import dev.everydaythings.treadle.value.KeyRule
 import dev.everydaythings.treadle.value.KeyedValue
 import dev.everydaythings.treadle.value.ListValue
+import dev.everydaythings.treadle.value.LiteralOfName
 import dev.everydaythings.treadle.value.Operand
 import dev.everydaythings.treadle.value.PendingGenerator
 import dev.everydaythings.treadle.value.Role
@@ -48,7 +53,13 @@ import dev.everydaythings.treadle.value.writtenRoleOf
 
 /** A container a gather meets, in chain order: its value, whether it was handed over, each of its fields one operand, and whether key
  * rules judged it, the shapes they give ordering its keys first (SPEC §3.3, §3.7, §9). */
-internal class Gathered(val value: Value, val handed: Boolean = false, val ruled: Boolean = false)
+internal class Gathered(
+    val value: Value,
+    val handed: Boolean = false,
+    val ruled: Boolean = false,
+    /** The entry of its field it is written in, among the entries of that name in one literal (SPEC §2.2). */
+    val contribution: Contribution? = null,
+)
 
 /** A field naming a key a gather makes, at its [order] in the chain: a container's, or what a generator gave, whose operands it splices. */
 internal class Naming(val field: Binding, val order: Order, val generated: Boolean = false, val handed: Boolean = false)
@@ -143,6 +154,14 @@ internal class Gather(private val meet: Meet) {
     /** How a literal's own fields join what its generators give: in the order its entries are written (SPEC §3.3, §9). */
     fun literal(fields: Map<String, Binding>, role: Role): Joining = Gathering(listOf(Term(fields, role, spliced = true)), role)
 
+    /** What a literal [said] of itself, held to what it [declared]: one annotation's two entries meet (SPEC §2.2, §4.4). */
+    fun heldTo(said: Map<String, Binding>, declared: Map<String, Binding>): Map<String, Binding> =
+        heldToDeclarations(said, declared, claimOnLeft = false)
+
+    /** Two entries of [key] in one literal as one field, in [role]: contributions, met in no order (SPEC §2.2). */
+    fun joined(key: String, earlier: Binding, later: Binding, role: Role): Binding =
+        Gathering(listOf(earlier, later).map { Term(mapOf(key to it), role, spliced = true) }, role).field(key, emptyList())
+
     private fun made(terms: List<Gathered>, shared: Boolean): Value {
         val role = if (terms.any { it.value.role == Role.CLAIM }) Role.CLAIM else Role.VOCABULARY
         val values = terms.map { it.value as KeyedValue }
@@ -190,6 +209,7 @@ internal class Gather(private val meet: Meet) {
             keyRules = value.keyRules + settlingOf(value.fields)?.producedRules.orEmpty(),
             value = value,
             ruled = gathered.ruled,
+            contribution = gathered.contribution,
             pending = if (settled) {
                 emptyList()
             } else {
@@ -211,6 +231,7 @@ internal class Gather(private val meet: Meet) {
         val value: KeyedValue? = null,
         val ruled: Boolean = false,
         val pending: List<PendingGenerator> = emptyList(),
+        val contribution: Contribution? = null,
     ) {
         val closed: Boolean get() = value?.isClosed == true
     }
@@ -479,14 +500,17 @@ internal class Gather(private val meet: Meet) {
             }
         }
 
-        /** The operands [naming] brings its key's chain: a shape's field as one read where it lands, a handed claim's as built, else its own. */
-        private fun operandsOf(naming: Naming): List<Operand> {
+        /** The operands [naming] brings [key]'s chain: a shape's field as one read where it lands, a handed claim's as built, else its own;
+         * of the entry its term is, where that is one of several of its name in a literal (SPEC §2.2). */
+        private fun operandsOf(key: String, naming: Naming): List<Operand> {
             val term = terms[naming.order.term]
-            return when {
+            val operands = when {
                 naming.handed -> listOf(handedOperand(naming.field))
                 naming.generated || term.spliced || term.role == Role.CLAIM -> naming.field.operands
                 else -> listOf(template(naming.field))
             }
+            val within = term.contribution?.within(key) ?: return operands
+            return operands.map { it.contributed(within) }
         }
 
         /** The field [fields] make of [key], admitted as [admission]: one field alone as it is, else a field of their operands (SPEC §3.3, §9). */
@@ -505,11 +529,12 @@ internal class Gather(private val meet: Meet) {
                     else -> field.copy(admission = admission, isUnfilled = isUnfilled)
                 }
             }
-            val brought = fields.map(::operandsOf)
-            val written = brought.flatten()
+            val brought = fields.map { operandsOf(key, it) }
             val named =
                 fields[fromShapes.indexOf(false).coerceAtLeast(0)].field.thunk.name ?: fields.firstNotNullOfOrNull { it.field.thunk.name }
             val path = placeOf(key, named)
+            val unordered = { operands: List<Operand> -> unorderedInLiterals(operands, writtenKey(key, named), path) }
+            val written = unordered(brought.flatten())
             val definedAt = definedPlaceOf(key, named)
             val places = written.lastOrNull { it.isEdit }?.entry?.places ?: FieldPlaces(
                 span = fields.firstNotNullOfOrNull { it.field.span.takeIf(Span::isWritten) } ?: fields.last().field.span,
@@ -527,14 +552,16 @@ internal class Gather(private val meet: Meet) {
                         RuleOperand(checkNotNull(rule.shapeThunk), judged, rule, isUnfilled, rule.readInContainer, judging, judgedOperands)
                 }
                 // Each rule's operand at the place of the term that carries it.
-                buildList {
-                    var next = 0
-                    for ((index, naming) in fields.withIndex()) {
-                        while (next < ruled.size && ruled[next].first < naming.order.term) add(ruled[next++].second)
-                        addAll(brought[index])
-                    }
-                    while (next < ruled.size) add(ruled[next++].second)
-                }
+                unordered(
+                    buildList {
+                        var next = 0
+                        for ((index, naming) in fields.withIndex()) {
+                            while (next < ruled.size && ruled[next].first < naming.order.term) add(ruled[next++].second)
+                            addAll(brought[index])
+                        }
+                        while (next < ruled.size) add(ruled[next++].second)
+                    },
+                )
             }
             val claimsWriting = fields.filterIndexed { index, _ -> !fromShapes[index] }.ifEmpty { fields }
             val claims = role == Role.CLAIM && !isUnfilled
@@ -619,6 +646,45 @@ internal class Gather(private val meet: Meet) {
     /** [block], meeting what containers say of themselves: a definition's declarations co-author theirs as claims do (SPEC §4.4, §9). */
     private inline fun <T> describing(block: () -> T): T =
         meet.within(meet.context.let { if (it.composingDeclarations) it.copy(betweenShapes = false) else it }, block)
+
+    /** [operands] with each literal's entries of their field in no order: the editing entry's first, where its literal's first is, so what it
+     * replaces lies beneath it and the rest meet the replacement; another entry's edit there is ⊥, `duplicate-name`, said of the field at
+     * [path] as [written] (SPEC §2.2, §9). */
+    private fun unorderedInLiterals(operands: List<Operand>, written: String, path: String?): List<Operand> {
+        if (operands.none { it.isEdit && it.contribution != null }) return operands
+        val literals = LinkedHashMap<LiteralOfName, MutableList<Operand>>()
+        for (operand in operands) operand.contribution?.let { literals.getOrPut(it.literal) { arrayListOf() } += operand }
+        val reordered = HashMap<LiteralOfName, List<Operand>>()
+        for ((literal, own) in literals) {
+            fun entryOf(operand: Operand): Any = checkNotNull(operand.contribution).entry
+            val editors = own.filter { it.isEdit }.map(::entryOf).distinct()
+            val first = editors.firstOrNull() ?: continue
+            val kept = own.first { it.isEdit && entryOf(it) === first }
+            val ordered = (editors.flatMap { editor -> own.filter { entryOf(it) === editor } } + own.filter { entryOf(it) !in editors })
+                .map { if (it.isEdit && entryOf(it) !== first) it.refusedEdit(editedTwice(it, kept, written, path)) else it }
+            if (ordered.indices.any { ordered[it] !== own[it] }) reordered[literal] = ordered
+        }
+        if (reordered.isEmpty()) return operands
+        val placed = hashSetOf<LiteralOfName>()
+        return operands.flatMap { operand ->
+            val literal = operand.contribution?.literal
+            val ordered = literal?.let(reordered::get) ?: return@flatMap listOf(operand)
+            if (placed.add(literal)) ordered else emptyList()
+        }
+    }
+
+    /** [edit], a second edit of its field [written] in one literal beside [kept]: ⊥, said at it and naming the other (SPEC §2.2, §9). */
+    private fun editedTwice(edit: Operand, kept: Operand, written: String, path: String?): Bottom = Bottom(
+        TreadleError(ErrorCode.DUPLICATE_NAME, edit.entry.span, listOf(TreadleError.Related("the other edit", kept.entry.span)), hint = {
+            "keep one edit"
+        }) { "${quoted(written)} is edited twice in one literal" }.about(path),
+    )
+
+    /** [key] as written where it was [named]: an annotation's with its `@`. */
+    private fun writtenKey(key: String, named: String?): String {
+        val annotation = annotationPath("", key)
+        return if (named != null && (named == annotation || named.endsWith(".$annotation"))) "@${keyText(key)}" else keyText(key)
+    }
 
     /** A shape's [field] as one operand of a field it lands in, its value read where it lands (SPEC §3.5). */
     private fun template(field: Binding): Operand = field.operands.singleOrNull()?.takeIf { it.kind == Operand.Kind.TEMPLATE }

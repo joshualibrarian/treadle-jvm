@@ -1,6 +1,8 @@
 package dev.everydaythings.treadle
 
+import dev.everydaythings.treadle.TagParser
 import dev.everydaythings.treadle.eval.Moment
+import dev.everydaythings.treadle.eval.canonicalText
 import dev.everydaythings.treadle.schema.SchemaAxis
 import dev.everydaythings.treadle.schema.SchemaDefinition
 import dev.everydaythings.treadle.schema.SchemaKeyRule
@@ -8,6 +10,7 @@ import dev.everydaythings.treadle.schema.SchemaShape
 import dev.everydaythings.treadle.schema.SchemaType
 import dev.everydaythings.treadle.schema.SchemaUnit
 import dev.everydaythings.treadle.schema.SchemaVersion
+import dev.everydaythings.treadle.syntax.COLOR_TAG
 import dev.everydaythings.treadle.value.Bottom
 import dev.everydaythings.treadle.value.ConjunctionValue
 import dev.everydaythings.treadle.value.DisjunctionValue
@@ -16,11 +19,14 @@ import dev.everydaythings.treadle.value.InstantValue
 import dev.everydaythings.treadle.value.KeyedValue
 import dev.everydaythings.treadle.value.ListValue
 import dev.everydaythings.treadle.value.MeasureValue
+import dev.everydaythings.treadle.value.PatternValue
 import dev.everydaythings.treadle.value.PrimitiveType
 import dev.everydaythings.treadle.value.QuantityValue
 import dev.everydaythings.treadle.value.RangeValue
 import dev.everydaythings.treadle.value.SequenceValue
+import dev.everydaythings.treadle.value.StringValue
 import dev.everydaythings.treadle.value.StructValue
+import dev.everydaythings.treadle.value.TagTypeValue
 import dev.everydaythings.treadle.value.Thunk
 import dev.everydaythings.treadle.value.TypeValue
 import dev.everydaythings.treadle.value.Value
@@ -123,7 +129,9 @@ internal object DocumentCorpus {
         val imports = options.obj("imports")?.let { named ->
             ImportResolver { name -> named.string(name)?.let { readBundle(File(directory, it).toPath()) } }
         }
-        return LoadOptions(budgets = budgets, bundleName = options.string("self"), imports = imports)
+        // Each of the host's tags, its parser reading the payloads its table lists, and none other (SPEC §8.1).
+        val tags = options.obj("tags")?.fields?.associate { (tag, table) -> tag to TagParser { (table as Json.Obj).string(it) } }.orEmpty()
+        return LoadOptions(budgets = budgets, bundleName = options.string("self"), imports = imports, tags = tags)
     }
 
     fun expectedOf(case: Case): CaseOutcome {
@@ -248,11 +256,30 @@ internal object DocumentCorpus {
                 }
             }
             is Json.Arr -> json.items.mapIndexed { index, item -> handedOver(item, item(shape, index), evaluation) }
-            is Json.Str -> json.value
+            is Json.Str -> handedText(json.value, shape, evaluation)
             is Json.Bool -> json.value
             is Json.Num -> handedNumber(json, shape)
             Json.Null -> null
         }
+    }
+
+    /** A string where its contract asks for a tag's values, admitting no string, is the value it writes, read as a payload of the first of
+     * those tags it is one of; refused, as a colour, where it is none (SPEC §13). */
+    private fun handedText(text: String, shape: Value?, evaluation: Evaluation): Any {
+        val hostTags = evaluation.evaluator.world.tags
+        val tags = buildList {
+            asks(shape) {
+                if (it is TypeValue && it.type == PrimitiveType.COLOR) add(COLOR_TAG)
+                if (it is TagTypeValue && it.tag in hostTags) add(it.tag)
+                false
+            }
+        }
+        if (tags.isEmpty() || admitsText(shape)) return text
+        for (tag in tags) {
+            val canonical = canonicalText(tag, text, hostTags) ?: continue
+            return if (tag == COLOR_TAG) color(canonical) else tagged(tag, canonical)
+        }
+        return if (COLOR_TAG in tags) color(text) else text
     }
 
     /** A JSON number as the host hands it over: a float where only `#float` is admitted, an instant where no number is (SPEC §12.6). */
@@ -352,6 +379,10 @@ internal object DocumentCorpus {
     private fun admits(shape: Value?, kind: PrimitiveType): Boolean = asks(shape) {
         it is TypeValue && it.type == kind ||
             it is RangeValue && kind == PrimitiveType.INSTANT && it.low is InstantValue
+    }
+
+    private fun admitsText(shape: Value?): Boolean = asks(shape) {
+        it is TypeValue && it.type == PrimitiveType.STRING || it is PatternValue || it is StringValue
     }
 
     private fun part(shape: Value?, key: String): Value? = when (shape) {
@@ -467,6 +498,8 @@ internal object DocumentCorpus {
     private fun kindOf(type: SchemaType): String = when (type) {
         is SchemaType.AnyValue -> "any"
         is SchemaType.Scalar -> "scalar"
+        is SchemaType.Function -> "function"
+        is SchemaType.Tag -> "tag"
         is SchemaType.Literal, is SchemaType.Quantity -> "literal"
         is SchemaType.Range -> "range"
         is SchemaType.Pattern -> "pattern"

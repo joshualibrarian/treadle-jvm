@@ -17,7 +17,6 @@ import dev.everydaythings.treadle.host.Importer
 import dev.everydaythings.treadle.host.WrittenContract
 import dev.everydaythings.treadle.host.chargeExport
 import dev.everydaythings.treadle.host.deviceAtLoad
-import dev.everydaythings.treadle.keyText
 import dev.everydaythings.treadle.lattice.Gathered
 import dev.everydaythings.treadle.lattice.Meet
 import dev.everydaythings.treadle.lattice.within
@@ -94,7 +93,7 @@ internal fun interface Report {
 internal class Loader(private val fragments: List<Fragment>, private val options: LoadOptions, private val host: HostCalls) {
     private val hostAxes: List<Axis> = options.declarations?.axes.orEmpty()
 
-    private val world = World()
+    private val world = World(options.tags.toMap())
 
     private val errors = Errors(saidAt = world::saidAt)
 
@@ -170,11 +169,12 @@ internal class Loader(private val fragments: List<Fragment>, private val options
         sizes = Scope.ofSizes(definitions, claimed)
         declareAxes(bundle.documents, sizes)
         world.constants = constants()
-        // A contract reads the definitions apart from any claim (SPEC §10.3).
+        val stamped = stamped(bundle.fragments)
+        // A contract reads the definitions as the facets stamp them, apart from any claim (SPEC §6.3, §10.3).
         lateinit var contractDefinitions: Map<String, Definition>
         // A definition is read as the contract that first reads it has it, which a read it refuses notes (SPEC §12.2).
         val readBy = hashMapOf<Span?, Scope>()
-        contractDefinitions = definitionsOf(bundle.documents) {
+        contractDefinitions = definitionsOf(stamped) {
             readBy.getOrPut(declaringContract) { Scope.ofContracts(contractDefinitions, claimed, declaringContract) }
         }
         world.contractDefinitions = contractDefinitions
@@ -182,7 +182,7 @@ internal class Loader(private val fragments: List<Fragment>, private val options
         world.declarations = world.declarations.withContracts(declareOracles(bundle.documents, contracts))
         readContractsWhole()
         lateinit var claims: Scope
-        val faceted = applyFacets(bundle.fragments) { claims }
+        val faceted = Faceted(stamped, definitionsOf(stamped) { claims })
         declareFunctionPaths(faceted.documents, world.functionPaths)
         world.recursion = CallGraph(errors, budget, world.functionPaths).check(faceted.documents)
         // The root scope reads the merged bundle at force time; that is what makes fragment order irrelevant.
@@ -342,8 +342,8 @@ internal class Loader(private val fragments: List<Fragment>, private val options
             }
         }
         for (document in documents) {
-            for ((name, definition) in evaluator.binder.collectDefinitions(document.entries, place, scope = scope)) {
-                contributors.getOrPut(name) { arrayListOf() }.add(definition)
+            for ((name, declared) in evaluator.binder.collectDefinitions(document.entries, place, scope = scope)) {
+                contributors.getOrPut(name) { arrayListOf() } += declared
             }
         }
         val definitionMeet = meetApart()
@@ -385,20 +385,13 @@ internal class Loader(private val fragments: List<Fragment>, private val options
         world.declarations = Declarations(axes)
     }
 
-    /** After the axes, so a contract's `~duration` resolves (SPEC §10.3); two fragments' contracts for one name compose. */
+    /** After the axes, so a contract's `~duration` resolves (SPEC §10.3); every contract of one name composes (SPEC §2.2). */
     private fun declareOracles(documents: List<Document>, scope: Scope): Map<String, Value> {
         val contracts = LinkedHashMap<String, Value>(options.declarations?.contracts.orEmpty())
         val contractMeet = meetApart()
         for (document in documents) {
-            val written = hashSetOf<String>()
             for (entry in document.entries) {
                 if (entry !is ContractEntry) continue
-                // A second in one fragment is a duplicate, which declares nothing (SPEC §2.2).
-                if (!written.add(entry.name)) {
-                    val at = Span(entry.span.placed, entry.span.start, entry.nameSpan.end)
-                    evaluator.duplicate("$" + keyText(entry.name), oraclePath(entry.name), at)
-                    continue
-                }
                 // The library's own contract, `$device`, is read under the default budgets (SPEC §11).
                 val declared = declaring(entry.span) { budget.readingAt(entry.span) { declareOracle(entry, scope) } } ?: continue
                 // A contract says where it was written, so a host value it refuses is said there.
@@ -509,11 +502,10 @@ internal class Loader(private val fragments: List<Fragment>, private val options
         }
     }
 
-    /** Before anything binds, definitions too, since annotations are stamped (SPEC §6.3). */
-    private fun applyFacets(fragments: List<ParsedFragment>, scope: () -> Scope): Faceted {
+    /** Each fragment as its facets stamp it, its definitions too, since annotations are stamped (SPEC §6.3). */
+    private fun stamped(fragments: List<ParsedFragment>): List<Document> {
         val selector = FacetSelector(errors, world.declarations, budget)
-        val documents = fragments.map { FacetTransform(selector.stampsFor(it.document, it.fragment), world.stamps).apply(it.document) }
-        return Faceted(documents, definitionsOf(documents, scope))
+        return fragments.map { FacetTransform(selector.stampsFor(it.document, it.fragment), world.stamps).apply(it.document) }
     }
 
     /** Fragments in host order, the only order an edit can rely on. An [imported] fragment's root annotations describe its bundle,

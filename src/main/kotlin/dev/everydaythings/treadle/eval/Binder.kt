@@ -63,7 +63,8 @@ internal class Literal(val entries: List<Entry>, val span: Span, val written: Co
     constructor(written: ContainerLiteral) : this(written.entries, written.span, written)
 }
 
-/** What an entry does where an earlier one writes its name: a malformed entry is never a duplicate, nor makes one (SPEC §12.2). */
+/** What an entry does where an earlier one writes its name: well-formed entries meet, and a malformed one binds only where none is well
+ * formed (SPEC §2.2, §12.2). */
 internal enum class Repeat {
     /** No earlier entry writes the name. */
     FIRST,
@@ -74,8 +75,8 @@ internal enum class Repeat {
     /** Well formed, after only a malformed entry of its name, which it replaces. */
     REPLACES,
 
-    /** Well formed, after a well-formed entry of its name: a duplicate, which binds nothing. */
-    DUPLICATE,
+    /** Well formed, after a well-formed entry of its name: a contribution, which meets it (SPEC §2.2). */
+    JOINS,
     ;
 
     companion object {
@@ -84,24 +85,31 @@ internal enum class Repeat {
             earlierMalformed == null -> FIRST
             malformed -> DROPPED
             earlierMalformed -> REPLACES
-            else -> DUPLICATE
+            else -> JOINS
         }
     }
 }
 
-/** [value] put at [key] as an entry is, after one there that is [earlierMalformed] or none: first, or over a malformed one; how it went. */
-internal fun <K, V> MutableMap<K, V>.putOnce(key: K, value: V, earlierMalformed: Boolean?, malformed: Boolean): Repeat =
-    Repeat.of(earlierMalformed, malformed).also { repeat ->
-        when (repeat) {
-            Repeat.FIRST -> put(key, value)
-            // Placed where the well-formed entry is, after the malformed one's place.
-            Repeat.REPLACES -> {
-                remove(key)
-                put(key, value)
-            }
-            Repeat.DROPPED, Repeat.DUPLICATE -> Unit
+/** [value] put at [key] as an entry is, after one that is [earlierMalformed] or none: first, over a malformed one, or [joined] with
+ * what is there; how it went. */
+internal fun <K, V> MutableMap<K, V>.putEntry(
+    key: K,
+    value: V,
+    earlierMalformed: Boolean?,
+    malformed: Boolean,
+    joined: (V, V) -> V,
+): Repeat = Repeat.of(earlierMalformed, malformed).also { repeat ->
+    when (repeat) {
+        Repeat.FIRST -> put(key, value)
+        // Placed where the well-formed entry is, after the malformed one's place.
+        Repeat.REPLACES -> {
+            remove(key)
+            put(key, value)
         }
+        Repeat.JOINS -> put(key, get(key)?.let { joined(it, value) } ?: value)
+        Repeat.DROPPED -> Unit
     }
+}
 
 /** Binds a container's entries; this is where role is decided (vocabulary, claim, annotation-as-claim). */
 internal class Binder(val evaluator: Evaluator) {
@@ -131,13 +139,14 @@ internal class Binder(val evaluator: Evaluator) {
         ).also { seeing(it.fieldScope) }.bound()
     }
 
-    /** The definitions an entry list declares, for the scope its siblings see, each named by its path in the container [within]. */
+    /** Every declaration of each definition an entry list writes, for the scope its siblings see, each named by its path in the container
+     * [within]; one name's compose (SPEC §2.2). */
     fun collectDefinitions(
         entries: List<Entry>,
         place: (String) -> Place? = { null },
         within: String = "",
         scope: () -> Scope,
-    ): Map<String, Definition> = buildMap {
+    ): Map<String, List<Definition>> = buildMap<String, MutableList<Definition>> {
         // Names only a malformed entry has declared so far; a well-formed one replaces it.
         val malformed = hashSetOf<String>()
         for (entry in entries) {
@@ -148,15 +157,13 @@ internal class Binder(val evaluator: Evaluator) {
             when (Repeat.of(earlierMalformed, entry.isMalformed)) {
                 Repeat.FIRST -> if (entry.isMalformed) malformed += key.name
                 Repeat.DROPPED -> continue
-                Repeat.DUPLICATE -> {
-                    evaluator.duplicate(definitionPath("", key.name), definitionPath(within, key.name), key.span)
-                    continue
-                }
+                Repeat.JOINS -> Unit
                 Repeat.REPLACES -> {
                     malformed -= key.name
                     remove(key.name)
                 }
             }
+            val declared = getOrPut(key.name) { arrayListOf() }
             // A `#` declaration is vocabulary: the one place a shape's role is decided.
             val described = describedExpr(entry.value)
             val definitionPlace = place(key.name)
@@ -166,12 +173,12 @@ internal class Binder(val evaluator: Evaluator) {
                 val shape = Thunk.lazy(name = path, span = entry.span) {
                     evaluator.evaluateField(entry.value, scope(), Role.VOCABULARY, definitionPlace)
                 }
-                put(key.name, Definition(key.name, path, shape, null, entry.span, entry.value.span, entry.docs, writtenAgainst = against))
+                declared += Definition(key.name, path, shape, null, entry.span, entry.value.span, entry.docs, writtenAgainst = against)
                 continue
             }
             val own = Thunk.lazy { annotationTop(described.annotations, scope(), Role.VOCABULARY) }
             val shape = Thunk.lazy(name = path, span = entry.span) { annotated(described, own, entry.span, scope(), definitionPlace) }
-            put(key.name, Definition(key.name, path, shape, own, entry.span, entry.value.span, entry.docs, writtenAgainst = against))
+            declared += Definition(key.name, path, shape, own, entry.span, entry.value.span, entry.docs, writtenAgainst = against)
         }
     }
 

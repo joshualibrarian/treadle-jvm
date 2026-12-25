@@ -112,6 +112,18 @@ public sealed interface SchemaType {
         override fun toString(): String = "Scalar(name=$name)"
     }
 
+    /** `#function`, or a function a shape gives: never data (SPEC §7.1). */
+    public data object Function : SchemaType
+
+    /** The type of a host's own tag, `#sku`, by the tag (SPEC §8.1). */
+    public class Tag internal constructor(public val name: String) : SchemaType {
+        override fun equals(other: Any?): Boolean = this === other || other is Tag && name == other.name
+
+        override fun hashCode(): Int = name.hashCode()
+
+        override fun toString(): String = "Tag(name=$name)"
+    }
+
     /** One value, which a shape demands exactly. */
     public class Literal internal constructor(public val value: Any?) : SchemaType {
         override fun equals(other: Any?): Boolean = this === other || other is Literal && value == other.value
@@ -243,8 +255,8 @@ public sealed interface SchemaType {
     }
 }
 
-/** Why a type has no description: a shape met again inside itself, a range of quantities or instants, a function, or ⊥. */
-public enum class UnknownNote { CYCLIC, RANGE, FUNCTION, ERROR }
+/** Why a type has no description: a shape met again inside itself, a range of quantities or instants, or ⊥. */
+public enum class UnknownNote { CYCLIC, RANGE, ERROR }
 
 /** An axis read back as data (SPEC §12.3, §6.1). */
 public sealed interface SchemaAxis {

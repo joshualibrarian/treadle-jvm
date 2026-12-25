@@ -2,7 +2,12 @@
 
 package dev.everydaythings.treadle
 
+import dev.everydaythings.treadle.eval.COLOR_HINT
+import dev.everydaythings.treadle.eval.HOST_TAG_RULE
 import dev.everydaythings.treadle.eval.Loader
+import dev.everydaythings.treadle.eval.canonicalColor
+import dev.everydaythings.treadle.eval.isHostTagName
+import dev.everydaythings.treadle.eval.requireHostTags
 import dev.everydaythings.treadle.host.HostAnswers
 import dev.everydaythings.treadle.host.HostCalls
 import dev.everydaythings.treadle.host.Importer
@@ -23,6 +28,7 @@ import dev.everydaythings.treadle.schema.SchemaDefinition
 import dev.everydaythings.treadle.schema.SchemaType
 import dev.everydaythings.treadle.schema.SchemaVersion
 import dev.everydaythings.treadle.schema.UnknownNote
+import dev.everydaythings.treadle.syntax.COLOR_TAG
 import dev.everydaythings.treadle.syntax.Document
 import dev.everydaythings.treadle.syntax.Field
 import dev.everydaythings.treadle.syntax.Lexer
@@ -36,6 +42,7 @@ import dev.everydaythings.treadle.syntax.patternRefusals
 import dev.everydaythings.treadle.value.Bottom
 import dev.everydaythings.treadle.value.InstantValue
 import dev.everydaythings.treadle.value.StructValue
+import dev.everydaythings.treadle.value.TaggedValue
 import dev.everydaythings.treadle.value.Value
 import java.io.IOException
 import java.math.BigInteger
@@ -58,6 +65,7 @@ public const val LANGUAGE_VERSION: String = Build.LANGUAGE_VERSION
 @JvmOverloads
 @Throws(IOException::class, InterruptedException::class)
 public fun load(fragments: List<Fragment>, options: LoadOptions = LoadOptions()): Evaluation {
+    requireHostTags(options.tags)
     val host = HostCalls(options.imports)
     var loader: Loader? = null
     return withinHostStack(
@@ -113,6 +121,17 @@ public fun Value.toHost(options: ExportOptions = ExportOptions()): Any? {
 
 /** The instant [epochMillis] milliseconds from the POSIX epoch, or ⊥ past an instant's range (SPEC §8.3). */
 public fun instant(epochMillis: Long): Value = InstantValue.of(epochMillis, Span.SYNTHETIC, "the host's instant, $epochMillis ms,")
+
+/** The colour [text] writes, as a colour's payload does, `#f28c00`, or ⊥ where it writes none (SPEC §8.4, §12.6). */
+public fun color(text: String): Value = canonicalColor(text)?.let { TaggedValue(COLOR_TAG, it) }
+    ?: Bottom.of(ErrorCode.TYPE_MISMATCH, Span.SYNTHETIC, "the host's text ${stringText(text)} is not a colour — $COLOR_HINT")
+
+/** The value of the host's own [tag] whose canonical text is [text], as its parser gives it, or ⊥ where no host's tag has that name (SPEC §8.1, §12.6). */
+public fun tagged(tag: String, text: String): Value = if (isHostTagName(tag)) {
+    TaggedValue(tag, text)
+} else {
+    Bottom.of(ErrorCode.TYPE_MISMATCH, Span.SYNTHETIC, "${stringText(tag)} cannot be a host's tag — $HOST_TAG_RULE")
+}
 
 /** [numerator]/[denominator] as an exact number in lowest terms; ⊥ for a zero [denominator] or past the number budget (SPEC §12.6). */
 public fun exact(numerator: BigInteger, denominator: BigInteger): Value =
@@ -203,14 +222,22 @@ private fun nearestOf(directories: Set<String>, directory: String): String =
 /** Each definition the bundle holds, the root's and each one written inside a container, once, by its path, `#recipe` or `menu.#course`,
  * as data (SPEC §12.3); none for a load a budget stopped. */
 public fun describeDefinitions(evaluation: Evaluation): Map<String, SchemaDefinition> = withinHostStack(
-    { reflectDefinitions(evaluation.definitionsHeld, evaluation.budgets.steps) },
+    { reflectDefinitions(evaluation.definitionsHeld, evaluation.budgets.steps, evaluation.definitionsRead) },
     overflowed = { emptyMap() },
 )
 
 /** Each oracle's contract, by the name it declares (SPEC §12.3, §10.3); none for a load a budget stopped. */
 public fun describeContracts(evaluation: Evaluation): Map<String, SchemaType> = evaluation.asked {
     withinHostStack(
-        { reflectContracts(evaluation.declarations.contracts, evaluation.shapes, evaluation.contractShapes, evaluation.budgets.steps) },
+        {
+            reflectContracts(
+                evaluation.declarations.contracts,
+                evaluation.shapes,
+                evaluation.contractShapes,
+                evaluation.budgets.steps,
+                evaluation.definitionsRead,
+            )
+        },
         overflowed = { emptyMap() },
     )
 }
@@ -223,7 +250,14 @@ public fun describeAxes(evaluation: Evaluation): List<SchemaAxis> = evaluation.a
 /** One value's shape, described as a definition's fields are; a definition of [evaluation]'s, where it is one, by its path. */
 @JvmOverloads
 public fun describeType(value: Value, evaluation: Evaluation? = null): SchemaType = withinHostStack(
-    { reflectType(value, evaluation?.shapes.orEmpty(), (evaluation?.budgets ?: Budgets.DEFAULT).steps) },
+    {
+        reflectType(
+            value,
+            evaluation?.shapes.orEmpty(),
+            (evaluation?.budgets ?: Budgets.DEFAULT).steps,
+            evaluation?.definitionsRead.orEmpty(),
+        )
+    },
     overflowed = { SchemaType.Unknown(UnknownNote.ERROR) },
 )
 

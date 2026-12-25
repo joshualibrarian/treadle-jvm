@@ -29,6 +29,8 @@ import dev.everydaythings.treadle.value.Role
 import dev.everydaythings.treadle.value.SequenceValue
 import dev.everydaythings.treadle.value.StringValue
 import dev.everydaythings.treadle.value.StructValue
+import dev.everydaythings.treadle.value.TagTypeValue
+import dev.everydaythings.treadle.value.TaggedValue
 import dev.everydaythings.treadle.value.Thunk
 import dev.everydaythings.treadle.value.Top
 import dev.everydaythings.treadle.value.TypeValue
@@ -254,13 +256,14 @@ private class ExportWalk(
             is BooleanValue -> crossed(value.value)
             is NullValue -> crossed(null)
             is InstantValue -> crossed(sink.instant(value))
+            is TaggedValue -> crossed(value.text)
             is QuantityValue -> crossed(sink.quantity(value))
             is PatternValue -> if (value.isDatum) crossed(value.pattern.source) else NOTHING
             is AxisKeyValue -> crossed(value.key)
             is ListValue -> opened(Reached(value, next.kept, next.fixed), open) { reached, outer -> OpenedList(reached, outer, value) }
             is KeyedValue -> opened(Reached(value, next.kept, next.fixed), open) { reached, outer -> OpenedKeyed(reached, outer, value) }
-            is Top, is Awaiting, is Bottom, is TypeValue, is RangeValue, is MeasureValue, is AxisKeysValue, is ConjunctionValue,
-            is FunctionValue, is FormulaValue, is DisjunctionValue,
+            is Top, is Awaiting, is Bottom, is TypeValue, is TagTypeValue, is RangeValue, is MeasureValue, is AxisKeysValue,
+            is ConjunctionValue, is FunctionValue, is FormulaValue, is DisjunctionValue,
             -> NOTHING
         }
     }

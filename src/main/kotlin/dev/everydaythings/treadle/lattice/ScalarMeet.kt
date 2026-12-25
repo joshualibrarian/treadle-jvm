@@ -10,12 +10,14 @@ import dev.everydaythings.treadle.number.numbersEqual
 import dev.everydaythings.treadle.number.sameQuantity
 import dev.everydaythings.treadle.quoted
 import dev.everydaythings.treadle.stringText
+import dev.everydaythings.treadle.syntax.COLOR_TAG
 import dev.everydaythings.treadle.syntax.nfc
 import dev.everydaythings.treadle.value.AxisKeyValue
 import dev.everydaythings.treadle.value.AxisKeysValue
 import dev.everydaythings.treadle.value.BooleanValue
 import dev.everydaythings.treadle.value.ConjunctionValue
 import dev.everydaythings.treadle.value.ConstraintValue
+import dev.everydaythings.treadle.value.FunctionValue
 import dev.everydaythings.treadle.value.InstantValue
 import dev.everydaythings.treadle.value.KeyedValue
 import dev.everydaythings.treadle.value.MeasureValue
@@ -30,6 +32,8 @@ import dev.everydaythings.treadle.value.Role
 import dev.everydaythings.treadle.value.ScalarValue
 import dev.everydaythings.treadle.value.StringValue
 import dev.everydaythings.treadle.value.StructValue
+import dev.everydaythings.treadle.value.TagTypeValue
+import dev.everydaythings.treadle.value.TaggedValue
 import dev.everydaythings.treadle.value.TypeValue
 import dev.everydaythings.treadle.value.Value
 import dev.everydaythings.treadle.value.bottom
@@ -65,7 +69,7 @@ internal class ScalarMeet(private val meet: Meet) {
         if (left !is QuantityValue || right !is QuantityValue) {
             val quantity = (left as? QuantityValue) ?: (right as QuantityValue)
             val other = if (left === quantity) right else left
-            // A quantity against a string, a boolean, `null` or an instant: two different values (SPEC §3.3).
+            // A quantity against a string, a boolean, `null`, an instant or a colour: two different values (SPEC §3.3).
             if (other !is NumberValue) return differentData(left, right)
             return meet.differ(ErrorCode.UNIT_MISMATCH, left, right) {
                 "${valueText(quantity)} has a unit and ${valueText(other)} has none"
@@ -162,7 +166,11 @@ internal class ScalarMeet(private val meet: Meet) {
 
         data object Instant : AdmittedKind
 
+        data class Tagged(val tag: String) : AdmittedKind
+
         data object Pattern : AdmittedKind
+
+        data object Function : AdmittedKind
 
         data class Quantity(val dimension: Map<String, Int>) : AdmittedKind
     }
@@ -173,7 +181,9 @@ internal class ScalarMeet(private val meet: Meet) {
             PrimitiveType.INT, PrimitiveType.RATIONAL, PrimitiveType.FLOAT -> AdmittedKind.Number
             PrimitiveType.STRING -> AdmittedKind.Text
             PrimitiveType.INSTANT -> AdmittedKind.Instant
+            PrimitiveType.COLOR -> AdmittedKind.Tagged(COLOR_TAG)
             PrimitiveType.PATTERN -> AdmittedKind.Pattern
+            PrimitiveType.FUNCTION -> AdmittedKind.Function
         }
         is RangeValue -> when (val bound = constraint.bound) {
             is NumberValue -> AdmittedKind.Number
@@ -181,6 +191,7 @@ internal class ScalarMeet(private val meet: Meet) {
             is InstantValue -> AdmittedKind.Instant
             else -> null
         }
+        is TagTypeValue -> AdmittedKind.Tagged(constraint.tag)
         is PatternValue -> AdmittedKind.Text
         is MeasureValue -> AdmittedKind.Quantity(constraint.dimension)
         else -> null
@@ -215,9 +226,17 @@ internal class ScalarMeet(private val meet: Meet) {
             PrimitiveType.STRING -> value is StringValue
             PrimitiveType.PATTERN -> value is PatternValue
             PrimitiveType.INSTANT -> value is InstantValue
+            PrimitiveType.COLOR -> value is TaggedValue && value.tag == COLOR_TAG
+            PrimitiveType.FUNCTION -> value is FunctionValue
         }
         if (holds) return value.withRole(type.role meet value.role)
         return notOfType(value, withArticle(type.type.spelled), type, "the type")
+    }
+
+    /** [value] checked against a host's tag's [type]: kept, in the role they meet to, where it is a value of that tag (SPEC §8.1). */
+    fun check(type: TagTypeValue, value: Value): Value {
+        if (value is TaggedValue && value.tag == type.tag) return value.withRole(type.role meet value.role)
+        return notOfType(value, withArticle("#${type.tag}"), type, "the type")
     }
 
     /** [value] is not [type] (`an #int`), said at it, noting as [note] the [constraint] that admits only that type. */
@@ -390,12 +409,13 @@ internal fun sameValue(left: Value, right: Value, budget: Budget): Boolean? = wh
     else -> sameData(left, right)
 }
 
-/** Strings, booleans, `null`, instants and an axis's keys, each one value wherever written; an instant by its point. */
+/** Strings, booleans, `null`, instants, colours and an axis's keys, each one value wherever written; an instant by its point, a colour by its channels. */
 internal fun sameData(left: Value, right: Value): Boolean? = when {
     left is StringValue && right is StringValue -> left.value == right.value
     left is BooleanValue && right is BooleanValue -> left.value == right.value
     left is NullValue && right is NullValue -> true
     left is InstantValue && right is InstantValue -> left.epochMillis == right.epochMillis
+    left is TaggedValue && right is TaggedValue -> left.tag == right.tag && left.text == right.text
     left is AxisKeyValue && right is AxisKeyValue -> left.sameKey(right)
     else -> null
 }

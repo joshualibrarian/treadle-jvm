@@ -58,6 +58,7 @@ import dev.everydaythings.treadle.syntax.TokenKind.STRING
 import dev.everydaythings.treadle.syntax.TokenKind.SUPERSCRIPT
 import dev.everydaythings.treadle.syntax.TokenKind.TAGGED
 import dev.everydaythings.treadle.syntax.TokenKind.TILDE
+import dev.everydaythings.treadle.value.identitySet
 import dev.everydaythings.treadle.writtenText
 
 /** Tokens to a [Document] by recursive descent, step by step as SPEC Appendix A.2 writes the grammar. */
@@ -180,7 +181,7 @@ internal class Parser private constructor(
 
     /** Whether what an entry ends with left the grammar inside, and has said why: its value, shape or body is ⊥ (SPEC §12.2). */
     private fun leftTheGrammar(entry: Entry): Boolean = when (entry) {
-        is Field -> entry.value is Invalid || (entry.value as? FunctionLiteral)?.body is Invalid
+        is Field -> pathEnd(entry).let { it.value is Invalid || (it.value as? FunctionLiteral)?.body is Invalid }
         is ContractEntry -> entry.shape is Invalid
         is AxisEntry.Declaration -> entry.value is Invalid
         is KeyRuleEntry -> entry.shape is Invalid
@@ -257,9 +258,19 @@ internal class Parser private constructor(
         return EntryList(entries, if (wellFormed) null else firstMalformed)
     }
 
-    /** The field as ⊥ with [error], dropping its `?` and `=`, since nothing of it is evaluated (SPEC §12.2). */
-    private fun malformed(field: Field, error: TreadleError): Field =
-        field.copy(value = Invalid(error, field.value.span), optionalSpan = null, isEdit = false, isMalformed = true)
+    /** The field as ⊥ with [error], dropping its `?` and `=`, since nothing of it is evaluated; a path's, its last key's (SPEC §2.3, §12.2). */
+    private fun malformed(field: Field, error: TreadleError): Field {
+        val nesting = field.value.takeIf { field in pathNestings } as? StructLiteral
+            ?: return field.copy(value = Invalid(error, field.value.span), optionalSpan = null, isEdit = false, isMalformed = true)
+        return field.copy(value = nesting.copy(entries = listOf(malformed(nesting.entries.single() as Field, error))))
+    }
+
+    /** The fields a path's keys before its last write, its nesting (SPEC §2.3). */
+    private val pathNestings = identitySet<Field>()
+
+    /** The field [field] writes at its path's end: itself, where it is no path's nesting (SPEC §2.3). */
+    private fun pathEnd(field: Field): Field =
+        if (field in pathNestings) pathEnd((field.value as StructLiteral).entries.single() as Field) else field
 
     /** One root entry on its own budget: past `depth` it is malformed, and the next is read on a fresh one (SPEC §11). */
     private fun rootEntry(entry: OpenEntry): Entry? {
@@ -594,7 +605,11 @@ internal class Parser private constructor(
         val tag = keyRuleTestAt(cursor.position)
         // A key is a string, so only a pattern tests it (SPEC §4.2).
         if (tag != PATTERN_TAG) {
-            val literal = if (tag == INSTANT_TAG) "an instant" else "a ${quoted(tag ?: "")} literal"
+            val literal = when (tag) {
+                INSTANT_TAG -> "an instant"
+                COLOR_TAG -> "a colour"
+                else -> "a ${quoted(tag ?: "")} literal"
+            }
             syntaxError(start.span, "$literal cannot test a key — write ${quoted("pattern`…`: T")} or ${quoted("_: T")}")
             return null
         }
@@ -740,21 +755,18 @@ internal class Parser private constructor(
         AXIS("axis", quotable = false),
     }
 
-    /** Reports [token] and is true when it is `true`, `false`, `null` or `_`, which name nothing (SPEC §2.3). */
-    private fun reserved(token: Token, what: Named): Boolean {
-        when (token.text) {
-            "_" -> reportReserved(
-                token,
-                "`_` is a key only in a key rule, `_: T`" + if (what.quotable) " — quote it, `\"_\"`, for a field of that name" else "",
-            )
-            in PREDECLARED_CONSTANTS -> reportReserved(
-                token,
-                "${quoted(token.text)} is a value, and names no ${what.text}" +
-                    if (what.quotable) " — quote it, `\"${token.text}\":`, for a field of that name" else "",
-            )
-            else -> return false
-        }
-        return true
+    /** Reports [token] where it is `true`, `false`, `null` or `_`, which name nothing, and answers the error (SPEC §2.3). */
+    private fun reserved(token: Token, what: Named): TreadleError? = when (token.text) {
+        "_" -> reportReserved(
+            token,
+            "`_` is a key only in a key rule, `_: T`" + if (what.quotable) " — quote it, `\"_\"`, for a field of that name" else "",
+        )
+        in PREDECLARED_CONSTANTS -> reportReserved(
+            token,
+            "${quoted(token.text)} is a value, and names no ${what.text}" +
+                if (what.quotable) " — quote it, `\"${token.text}\":`, for a field of that name" else "",
+        )
+        else -> null
     }
 
     /** Reports [token] and is true when it declares a primitive type, which only the language does (SPEC §2.3). */
@@ -777,11 +789,11 @@ internal class Parser private constructor(
     }
 
     /** A reserved name is found where it is written, so it is its entry's error if nothing earlier is (SPEC §12.2). */
-    private fun reportReserved(token: Token, message: String) {
+    private fun reportReserved(token: Token, message: String): TreadleError =
         report(ErrorCode.RESERVED_NAME, token.span, message, foundAt = token.span.start)
-    }
 
-    /** A field's sigils and key as read; [isReservedName] where the key is one no field may have, already reported. */
+    /** A field's sigils and key as read; [isReservedName] where the key is one no field may have, already reported; [before], the keys of
+     * a path before it (SPEC §2.3). */
     private inner class FieldHead(
         val start: Token,
         val key: Key,
@@ -789,9 +801,14 @@ internal class Parser private constructor(
         val isDefinition: Boolean,
         val isReservedName: Boolean,
         val docs: List<String>,
+        val before: List<FieldHead> = emptyList(),
     ) {
         fun field(value: Expr, optionalSpan: Span? = null, isEdit: Boolean = false): Field =
             Field(key, value, isAnnotation, optionalSpan, isEdit, docs, spanFrom(start))
+
+        /** This key in a path, after the keys [before] it, with [docs] where it is the last (SPEC §2.3). */
+        fun inPath(docs: List<String> = emptyList(), before: List<FieldHead> = emptyList()): FieldHead =
+            FieldHead(start, key, isAnnotation, isDefinition, isReservedName, docs, before)
     }
 
     private fun field(docs: List<String>, container: Container): Entry? {
@@ -799,6 +816,47 @@ internal class Parser private constructor(
         val form = fieldFormAhead()
         misplaced(form, container)?.let { error -> return if (form == Form.FUNCTION) misplacedFunction(start, error, docs) else null }
         val head = fieldHead(docs) ?: return null
+        return if (cursor.at(DOT) && head.key is NameKey) pathField(head, container) else afterKey(head, container)
+    }
+
+    /** `a.b.c: v`, its nesting written out, `a: { b: { c: v } }`, the rest of the entry its last key's, read as deep as that nesting;
+     * where a key after a dot names no field, the keys before it write their field ⊥ (SPEC §2.3, §11, §12.2). */
+    private fun pathField(first: FieldHead, container: Container): Field? {
+        val keys = arrayListOf(first.inPath())
+        var fault: TreadleError? = null
+        while (fault == null && cursor.at(DOT)) fault = keyAfterDot(keys)
+        val end = keys.removeAt(keys.lastIndex).inPath(first.docs, keys)
+        val faulted = fault
+        val inner = deeperBy(keys.size) { faulted?.let { end.field(Invalid(it, spanFrom(first.start))) } ?: afterKey(end, container) }
+        val span = spanFrom(first.start)
+        return inner?.let { keys.foldRight(it) { key, field -> key.field(StructLiteral(listOf(field), span)).also(pathNestings::add) } }
+    }
+
+    /** Reads the key after the `.` ahead into [keys], a field's name; or answers why there is none, reported (SPEC §2.3). */
+    private fun keyAfterDot(keys: MutableList<FieldHead>): TreadleError? {
+        val dot = cursor.next()
+        val token = cursor.peek()
+        val start = keys.first().start
+        val name = when (token.kind) {
+            NAME -> reserved(token, Named.FIELD)?.let { return it } ?: token.text
+            STRING -> literalOf(token)?.let(::foldName) ?: run {
+                val nesting = "${keys.joinToString(".", transform = ::shown)}: { (${writtenText(token.text)}): … }"
+                return refusedAt(token, "a quoted key does not interpolate — write it nested and computed: ${quoted(nesting)}")
+            }
+            MULTILINE_STRING -> return refusedAt(token, "a multiline string is no key — write the key in `\"…\"`")
+            else -> return refusedAt(dot, "a `.` in a key is followed by a field's name")
+        }
+        cursor.next()
+        keys += FieldHead(start, NameKey(name, isDefinition = false, token.span), false, false, isReservedName = false, emptyList())
+        return null
+    }
+
+    /** What [read] reads [levels] deeper, each charged to `depth`, or null past it (SPEC §11). */
+    private fun <R : Any> deeperBy(levels: Int, read: () -> R?): R? =
+        if (levels == 0) read() else nested({ null }) { deeperBy(levels - 1, read) }
+
+    /** The entry after its key, [head]. */
+    private fun afterKey(head: FieldHead, container: Container): Field? {
         val key = head.key
         if (cursor.at(OPEN_PAREN) && key is NameKey && !head.isDefinition) {
             if (head.isAnnotation) syntaxError(cursor.peek().span, "an annotation is never a function — write ${quoted("@${key.name}: …")}")
@@ -808,7 +866,7 @@ internal class Parser private constructor(
         val question = cursor.accept(QUESTION)?.takeUnless { head.isReservedName }
         if (head.isDefinition && (question != null || cursor.at(EQUALS))) return markedDefinition(head, question ?: cursor.peek())
         val field = fieldValue(head, question, container) ?: return null
-        // A reserved name binds nothing (SPEC §2.3): read whole, then dropped, so a repeat is no duplicate.
+        // A reserved name binds nothing (SPEC §2.3): read whole, then dropped.
         return if (head.isReservedName) null else field
     }
 
@@ -850,7 +908,7 @@ internal class Parser private constructor(
                     cursor.at(OPEN_PAREN) -> Named.FUNCTION
                     else -> Named.FIELD
                 }
-                val reservedName = reserved(name, what) || definition && redeclaresPrimitive(name)
+                val reservedName = reserved(name, what) != null || definition && redeclaresPrimitive(name)
                 FieldHead(start, NameKey(name.text, definition, name.span), annotation, definition, reservedName, docs)
             }
             cursor.at(MULTILINE_STRING) -> {
@@ -936,7 +994,6 @@ internal class Parser private constructor(
 
     /** A key with no `:` or `=` after it: a malformed entry, whose field is ⊥ (SPEC §2.2, §12.2); alone only before its entry's end. */
     private fun misspelt(head: FieldHead, optional: Boolean, closer: TokenKind): Field {
-        val key = head.key
         val written = shown(head) + if (optional) "?" else ""
         val next = cursor.peek()
         val value = when {
@@ -946,50 +1003,21 @@ internal class Parser private constructor(
                     written,
                 )} needs a ${if (optional) "shape" else "value"} — write ${quoted("$written: <${if (optional) "shape" else "value"}>")}",
             )
-            next.kind == DOT && key is NameKey && !optional -> invalid(next.span, dottedPath(head))
             else -> invalid(next.span, "a `:` is missing between ${quoted(written)} and ${found(next)}")
         }
         return head.field(value)
     }
 
-    /** A field's key as written, with its sigil: a computed key as `(…)`; each name [whole], or clipped. */
-    private fun shown(head: FieldHead, whole: Boolean = false): String {
+    /** A field's key as written, with its sigil and a path's keys before it: a computed key as `(…)`. */
+    private fun shown(head: FieldHead): String {
         val named = head.key as? NameKey
         val sigil = when {
             head.isAnnotation -> "@"
             named?.isDefinition == true -> "#"
             else -> ""
         }
-        return sigil + (named?.name?.let { if (whole) nameText(it) else keyText(it) } ?: "(…)")
+        return (head.before.map(::shown) + (sigil + (named?.name?.let(::keyText) ?: "(…)"))).joinToString(".")
     }
-
-    /** A message for `a.b.c: v` naming the nesting meant, with the `:`, `?:` or `=` written, as "found '.'" points at the wrong token. */
-    private fun dottedPath(head: FieldHead): String {
-        val path = arrayListOf(shown(head, whole = true))
-        var ahead = 0
-        while (cursor.peek(ahead).kind == DOT) {
-            path.add(dottedName(cursor.peek(ahead + 1)) ?: break)
-            ahead += 2
-        }
-        if (path.size == 1) return "a key is one name"
-        val separator = when (cursor.peek(ahead).kind) {
-            EQUALS -> " ="
-            QUESTION -> "?:"
-            else -> ":"
-        }
-        val nested = path.dropLast(1).foldRight("${path.last()}$separator …") { segment, inner -> "$segment: { $inner }" }
-        return "a key is one name — write it nested: ${quoted(nested)}"
-    }
-
-    /** A name after a dot as a key is written: an identifier, or a quoted name's text (SPEC §2.3). */
-    private fun dottedName(token: Token): String? = when (token.kind) {
-        NAME -> token.text
-        STRING -> literalOf(token)?.let(::foldName)
-        else -> null
-    }?.let(::nameText)
-
-    /** A name as a key writes it, whole: an identifier bare, any other quoted; the message's quoting clips it (SPEC §11). */
-    private fun nameText(name: String): String = if (isIdentifier(name)) name else stringText(name)
 
     private fun functionField(head: FieldHead, name: String): Field {
         val parameters = arrayListOf<FunctionLiteral.Parameter>()
@@ -1016,7 +1044,10 @@ internal class Parser private constructor(
         val isEdit = cursor.accept(EQUALS) != null
         if (!isEdit) expect(COLON)
         val body = expression()
-        return head.field(FunctionLiteral(name, parameters, body, spanFrom(head.start)), isEdit = isEdit)
+        return head.field(
+            FunctionLiteral(name, parameters, body, Span(fragment, head.key.span.start, cursor.previous.span.end)),
+            isEdit = isEdit,
+        )
     }
 
     private fun startsExpression(): Boolean = cursor.peek().kind in STARTS_EXPRESSION

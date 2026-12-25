@@ -38,7 +38,6 @@ import dev.everydaythings.treadle.value.KeyedValue
 import dev.everydaythings.treadle.value.ListValue
 import dev.everydaythings.treadle.value.Operand
 import dev.everydaythings.treadle.value.Role
-import dev.everydaythings.treadle.value.SequenceValue
 import dev.everydaythings.treadle.value.StructValue
 import dev.everydaythings.treadle.value.Thunk
 import dev.everydaythings.treadle.value.Top
@@ -48,11 +47,11 @@ import dev.everydaythings.treadle.value.alreadySaid
 import dev.everydaythings.treadle.value.answers
 import dev.everydaythings.treadle.value.chosen
 import dev.everydaythings.treadle.value.containsItself
+import dev.everydaythings.treadle.value.dataOf
 import dev.everydaythings.treadle.value.declaredIn
 import dev.everydaythings.treadle.value.declares
 import dev.everydaythings.treadle.value.given
 import dev.everydaythings.treadle.value.givesItself
-import dev.everydaythings.treadle.value.heldByClaim
 import dev.everydaythings.treadle.value.holdsBottom
 import dev.everydaythings.treadle.value.identitySet
 import dev.everydaythings.treadle.value.knownOf
@@ -128,12 +127,15 @@ internal class Sweep private constructor(
     private val below: String = "",
     /** A host's meet's: what has no place, as a value the host built, is said at none (SPEC §12.6). */
     private val forHost: Boolean = false,
+    /** A run's formulas, which read what a choice's arms hold at the run; none at load (SPEC §3.4, §10.4). */
+    private val formulas: Formulas? = null,
 ) {
-    constructor(errors: Errors, budget: Budget, meet: Meet, held: Errors = errors, forHost: Boolean = false) :
-        this(errors, budget, meet, held, IdentityHashMap(), forHost = forHost)
+    constructor(errors: Errors, budget: Budget, meet: Meet, held: Errors = errors, forHost: Boolean = false, formulas: Formulas? = null) :
+        this(errors, budget, meet, held, IdentityHashMap(), forHost = forHost, formulas = formulas)
 
     /** A sweep that says what it finds to [errors], sharing this one's settled disjunctions, of an arm of the disjunction at [below]. */
-    private fun childSweep(errors: Errors, below: String) = Sweep(errors, budget, meet, errors, settledDisjunctions, below)
+    private fun childSweep(errors: Errors, below: String) =
+        Sweep(errors, budget, meet, errors, settledDisjunctions, below, formulas = formulas)
 
     /** The claims on containment rings, each ⊥ by its ring (SPEC §3.2). */
     private val containment = Containment { true }
@@ -241,24 +243,32 @@ internal class Sweep private constructor(
 
     /** [disjunction] with each arm dropped that leaves a demand unanswered, ⊥ where a claim's is left undecided (SPEC §3.4, §4.3). */
     private fun narrowed(disjunction: DisjunctionValue, path: String, span: Span): Value {
-        val lacks = arrayListOf<String?>()
-        val kept = disjunction.arms.filter { arm ->
+        val faults = arrayOfNulls<Refutation>(disjunction.arms.size)
+        var failsAtRun = false
+        val kept = disjunction.arms.filterIndexed { index, arm ->
             val value = arm.thunk.force()
-            if (value !is KeyedValue || value.role != Role.CLAIM) return@filter true
+            // At a run, an arm a formula it holds makes ⊥ drops (SPEC §3.4, §10.4).
+            formulas?.let { run -> formulaIn(value) { run.evaluateAtRun(it) is Bottom } }?.let { failing ->
+                failsAtRun = true
+                faults[index] = Refutation(fieldWithin(path, failing.path), refused = false)
+                return@filterIndexed false
+            }
+            if (value !is KeyedValue || value.role != Role.CLAIM) return@filterIndexed true
             val armErrors = Errors()
             val armSweep = childSweep(armErrors, below = path)
             armSweep.checkRequired(value, path, emptySet(), null)
-            lacks += armSweep.firstMissing
+            faults[index] = armSweep.firstMissing?.let { missing -> Refutation(missing, refused = false) }
             armErrors.all.isEmpty()
         }
+        val why = if (failsAtRun) "holds what this run answers" else "has a value for every field it requires"
         val narrowed = when {
             kept.size == disjunction.arms.size -> disjunction
             kept.isEmpty() -> Bottom.judging(
                 ErrorCode.NO_DISJUNCT,
                 span,
-                "no arm of ${armsText(disjunction)} has a value for every field it requires",
+                "no arm of ${armsText(disjunction)} $why",
                 listOf(TreadleError.Related("the arms", disjunction.notedAt)),
-                hint = reasons(disjunction, lacks.map { it?.let { path -> Refutation(path, refused = false) } }, lacks = true),
+                hint = reasons(disjunction, faults.toList(), lacks = !failsAtRun),
             )
             kept.size == 1 -> kept[0].thunk.force()
             else -> withDefaultsDecided(kept).let { arms ->
@@ -268,15 +278,21 @@ internal class Sweep private constructor(
                 )
             }
         }
-        return decided(narrowed, span)
+        return decided(narrowed, path, span)
     }
 
-    /** [value] decided: arms agreeing on data as the first, ⊥ where they differ, no default, and no run decides (SPEC §3.4, §10.4). */
-    private fun decided(value: Value, span: Span): Value {
+    /** [value] decided: arms agreeing on data as the first, ⊥ where they differ and no default; at load a formula where an arm holds
+     *  one, which a run decides (SPEC §3.4, §10.4). */
+    private fun decided(value: Value, path: String, span: Span): Value {
         if (value !is DisjunctionValue || value.ambiguity != null || value.defaults.isNotEmpty()) return value
         val arms = value.arms.map { it.thunk.force() }
         // One that holds a claim on a containment ring is ⊥ by the ring, which the walk for ⊥s says (SPEC §3.2).
-        if (arms.none { it.role == Role.CLAIM } || arms.any { it is FormulaValue } || containment.reachesRing(value)) return value
+        if (arms.none { it.role == Role.CLAIM } || containment.reachesRing(value)) return value
+        if (formulas == null) {
+            formulaIn(value)?.let { held ->
+                return FormulaValue(held.body, held.scope, value.span, Role.CLAIM, path = path, writtenAt = held.writtenAt, choice = value)
+            }
+        }
         if (agree(arms)) return arms[0]
         return Bottom.judging(
             ErrorCode.UNDECIDED,
@@ -287,28 +303,16 @@ internal class Sweep private constructor(
     }
 
     /** Whether [arms] give the same data, so nothing is left to choose; a shape's arm holds none (SPEC §3.4). */
-    private fun agree(arms: List<Value>): Boolean = arms.none { it.role == Role.VOCABULARY } && meet.taking.agree(arms.map(::dataOf))
-
-    /** A claim's data: what it writes, the definitions it holds, and what its shapes give it, as the sweep settles them (SPEC §3.4). */
-    private fun dataOf(value: Value): Value = when {
-        value.role == Role.VOCABULARY -> value.heldByClaim()
-        value is KeyedValue -> {
-            val fields = LinkedHashMap<String, Binding>()
-            for ((key, field) in value.fields) {
-                if (field.refusal != null) continue
-                val settled = settledOf(field.thunk.force(), key, field.unansweredAt())
-                if (settled.answers || settled.alreadySaid) fields[key] = Binding(Thunk.lazy { dataOf(settled) })
-            }
-            if (value is StructValue) StructValue(fields, definitions = value.definitions) else SequenceValue(fields)
-        }
-        value is ListValue -> value.copy(
-            itemThunks = value.itemThunks.map { item ->
-                Thunk.lazy { dataOf(item.force()) }
+    private fun agree(arms: List<Value>): Boolean = arms.none { it.role == Role.VOCABULARY } &&
+        meet.taking.agree(
+            arms.map { arm ->
+                dataOf(arm) { key, field ->
+                    settledOf(field.thunk.force(), key, field.unansweredAt()).let { held ->
+                        if (held is FormulaValue && formulas != null) formulas.evaluateAtRun(held) else held
+                    }
+                }
             },
-            tailThunk = null,
         )
-        else -> value
-    }
 
     /** Whether a required field's value waits only on names left unanswered around it (SPEC §3.5). */
     private inner class WaitsOnMissing(private val unanswered: Set<String>) {
@@ -892,4 +896,12 @@ private class Missing(val outer: Missing?, val open: Set<String>, val key: Strin
     override fun equals(other: Any?): Boolean = other is Missing && open === other.open && key == other.key && outer == other.outer
 
     override fun hashCode(): Int = hash
+}
+
+/** [at], a field's path, from [path], which holds it: empty where it is elsewhere. */
+private fun fieldWithin(path: String, at: String?): String = when {
+    at == null -> ""
+    path.isEmpty() -> at
+    at.startsWith(path) && at.length > path.length && at[path.length] in ".[" -> at.substring(path.length).removePrefix(".")
+    else -> ""
 }

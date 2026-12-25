@@ -23,6 +23,7 @@ import dev.everydaythings.treadle.value.ScalarValue
 import dev.everydaythings.treadle.value.SequenceValue
 import dev.everydaythings.treadle.value.StringValue
 import dev.everydaythings.treadle.value.StructValue
+import dev.everydaythings.treadle.value.TagTypeValue
 import dev.everydaythings.treadle.value.Thunk
 import dev.everydaythings.treadle.value.Top
 import dev.everydaythings.treadle.value.TypeValue
@@ -135,7 +136,7 @@ private class ArmComparison(private val budget: Budget, private val read: (Thunk
         when {
             left === right -> true
             !budget.step() -> false
-            // A scalar, a quantity, an instant or a pattern is data whoever wrote it (SPEC §3.4, §12.1).
+            // A scalar, a quantity, an instant, a colour or a pattern is data whoever wrote it (SPEC §3.4, §12.1).
             left is ScalarValue && right is ScalarValue -> sameValue(left, right, budget) == true
             left is PatternValue && right is PatternValue -> left.pattern == right.pattern && left.isDatum == right.isDatum
             left.role != right.role -> false
@@ -180,6 +181,7 @@ private class ArmComparison(private val budget: Budget, private val read: (Thunk
                 left.itemThunks.indices.all { sameOrBothAbsent(left.itemThunks[it], right.itemThunks[it], left.role) } &&
                 sameOrBothAbsent(left.tailThunk, right.tailThunk, left.role)
         left is TypeValue && right is TypeValue -> left.type == right.type
+        left is TagTypeValue && right is TagTypeValue -> left.tag == right.tag
         left is RangeValue && right is RangeValue -> sameBound(left.low, right.low) && sameBound(left.high, right.high)
         left is MeasureValue && right is MeasureValue -> left.name == right.name
         left is AxisKeysValue && right is AxisKeysValue -> left.axis == right.axis

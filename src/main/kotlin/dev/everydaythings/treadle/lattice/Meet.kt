@@ -38,6 +38,7 @@ import dev.everydaythings.treadle.value.Role
 import dev.everydaythings.treadle.value.ScalarValue
 import dev.everydaythings.treadle.value.SequenceValue
 import dev.everydaythings.treadle.value.StructValue
+import dev.everydaythings.treadle.value.TagTypeValue
 import dev.everydaythings.treadle.value.Thunk
 import dev.everydaythings.treadle.value.Top
 import dev.everydaythings.treadle.value.TypeValue
@@ -306,7 +307,8 @@ internal class Meet(
         if (right is DisjunctionValue) return disjunctions.meetDisjunction(right, left, otherOnRight = false)
 
         if (left is FormulaValue || right is FormulaValue) return meetFormula(left, right)
-        if (left is FunctionValue || right is FunctionValue) return meetFunction(left, right)
+        // A constraint judges a function as it judges any value of another kind (SPEC §7.1).
+        if ((left is FunctionValue || right is FunctionValue) && !left.isConstraint && !right.isConstraint) return meetFunction(left, right)
 
         if (left is ConjunctionValue) return left.parts.fold(right) { met, part -> meet(part, met, rule) }
         if (right is ConjunctionValue) return right.parts.fold(left) { met, part -> meet(met, part, rule) }
@@ -331,9 +333,11 @@ internal class Meet(
                 ?: gather.of(listOf(Gathered(left), Gathered(right)))
             left is ConstraintValue && right is ConstraintValue -> scalars.meetConstraints(left, right)
             left is TypeValue -> scalars.check(left, right)
+            left is TagTypeValue -> scalars.check(left, right)
             left is RangeValue -> scalars.check(left, right)
             left is MeasureValue -> scalars.check(left, right)
             right is TypeValue -> scalars.check(right, left)
+            right is TagTypeValue -> scalars.check(right, left)
             right is RangeValue -> scalars.check(right, left)
             right is MeasureValue -> scalars.check(right, left)
             left is ScalarValue && right is ScalarValue -> scalars.meetScalars(left, right)
@@ -433,7 +437,7 @@ internal class Meet(
     private fun FormulaValue.keeping(vararg constraints: Value): FormulaValue =
         copy(constraints = this.constraints + constraints, path = Thunk.buildingPath() ?: path)
 
-    /** A function meets only `_` and itself (SPEC §7.1): two of one name conflict rather than shadow. */
+    /** Of values that are not constraints, a function meets only `_` and itself (SPEC §7.1): two of one name conflict rather than shadow. */
     private fun meetFunction(left: Value, right: Value): Value {
         val function = (left as? FunctionValue) ?: (right as FunctionValue)
         val other = if (left === function) right else left
@@ -441,9 +445,12 @@ internal class Meet(
         val host = other is FunctionValue && other.host != null && other.host.function === function.host?.function
         if (other is FunctionValue && (other.body === function.body && other.scope.bindsAsOne(function.scope) || host)) return function
         return differ(ErrorCode.CONFLICT, left, right, hint = editHint(left, right)) {
-            "a function meets only `_` and itself, not ${if (other is FunctionValue) "another function" else valueText(other)}"
+            "a function meets only `_`, `#function` and itself, not ${if (other is FunctionValue) "another function" else valueText(other)}"
         }
     }
+
+    /** A constraint, which a pattern given as data is not (SPEC §8.2). */
+    private val Value.isConstraint: Boolean get() = this is ConstraintValue && !(this is PatternValue && isDatum)
 
     /** A shape whose meet can reach the same pair again; only vocabulary may refer to itself (SPEC §3.2). */
     private val Value.mayDescribeItself: Boolean

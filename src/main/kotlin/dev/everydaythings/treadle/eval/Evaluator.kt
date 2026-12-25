@@ -71,6 +71,7 @@ import dev.everydaythings.treadle.value.ClaimFields
 import dev.everydaythings.treadle.value.ConjunctionValue
 import dev.everydaythings.treadle.value.ConstraintValue
 import dev.everydaythings.treadle.value.Declarations
+import dev.everydaythings.treadle.value.Definition
 import dev.everydaythings.treadle.value.DisjunctionValue
 import dev.everydaythings.treadle.value.FormulaValue
 import dev.everydaythings.treadle.value.FunctionValue
@@ -81,6 +82,7 @@ import dev.everydaythings.treadle.value.NullValue
 import dev.everydaythings.treadle.value.NumberValue
 import dev.everydaythings.treadle.value.Operand
 import dev.everydaythings.treadle.value.Outcome
+import dev.everydaythings.treadle.value.PrimitiveType
 import dev.everydaythings.treadle.value.QuantityValue
 import dev.everydaythings.treadle.value.Role
 import dev.everydaythings.treadle.value.ScalarValue
@@ -89,14 +91,19 @@ import dev.everydaythings.treadle.value.SequenceValue
 import dev.everydaythings.treadle.value.SettlingFields
 import dev.everydaythings.treadle.value.StringValue
 import dev.everydaythings.treadle.value.StructValue
+import dev.everydaythings.treadle.value.TagTypeValue
 import dev.everydaythings.treadle.value.Thunk
 import dev.everydaythings.treadle.value.Top
+import dev.everydaythings.treadle.value.TypeValue
 import dev.everydaythings.treadle.value.Value
 import dev.everydaythings.treadle.value.ValueWalk
 import dev.everydaythings.treadle.value.WaitsForRun
 import dev.everydaythings.treadle.value.answers
+import dev.everydaythings.treadle.value.answersAsBuilt
 import dev.everydaythings.treadle.value.bottom
+import dev.everydaythings.treadle.value.dataOf
 import dev.everydaythings.treadle.value.dimensionText
+import dev.everydaythings.treadle.value.holdsBottom
 import dev.everydaythings.treadle.value.identitySet
 import dev.everydaythings.treadle.value.knownOf
 import dev.everydaythings.treadle.value.leftMissing
@@ -292,7 +299,8 @@ internal class Evaluator(val world: World, val load: Moment) {
             val value = asRead(placedLiteral(placedRead(found, reference.span), reference.span, role), reference.span, reference.name)
             readInOwnText(found, value, reference.span)?.let { return it }
             // A field a claim leaves missing is ⊥ wherever it is read, a definition's field read in the claim included (SPEC §3.5).
-            return field?.let { missingRead(reference.name, it, value, reference.span) } ?: value
+            val chosen = chosenAsRead(value)
+            return field?.let { missingRead(reference.name, it, chosen, reference.span) } ?: chosen
         }
         val name = quoted(reference.name)
         val unreadable = scope.unreadable(reference.name)
@@ -340,16 +348,26 @@ internal class Evaluator(val world: World, val load: Moment) {
     private fun definitionReference(reference: Reference, scope: Scope): Value {
         // Primitives first: they are not shadowable (SPEC §2.3).
         Scope.primitiveType(reference.name)?.let { return it.force() }
+        // A host's tag's type is bound outside the bundle's root, where a definition of that name hides it (SPEC §8.1).
         val found = scope.definition(reference.name)
-            ?: return unknown(reference.span, "${quoted("#${reference.name}")} is not in scope")
+            ?: return if (reference.name in world.tags) {
+                TagTypeValue(reference.name)
+            } else {
+                unknown(reference.span, "${quoted("#${reference.name}")} is not in scope")
+            }
         // Read while generators decide its container, a definition is that container, as is one its declarations compose (SPEC §3.5).
         val composing = if (found.thunk.isForcing) found.declarations.filter { it.isForced } else listOf(found.thunk)
         composing.firstNotNullOfOrNull { SettlingFields.decidingIn(it.force()) }?.let { return it }
-        val referenced = found.referenced()
+        val referenced = found.referenced().also { world.definitionsRead.putIfAbsent(it, found) }
         // The definition a faceted fragment's described claim is written against is that fragment's text (SPEC §6.3).
-        val stamp = world.stamps[reference] ?: return referenced
+        val stamp = world.stamps[reference] ?: return placedRead(referenced, found, reference.span)
         return if (referenced is StructValue) referenced.copy(stamps = referenced.stamps + stamp, span = reference.span) else referenced
     }
+
+    /** A definition's value with no place of its own, placed where a reference reads it as any value written there is, and the definition as
+     * its provenance (SPEC §4.5): met from more than one entry, it is no value any one of them wrote. */
+    private fun placedRead(value: Value, definition: Definition, span: Span): Value =
+        value.writtenAt(span).also { placed -> if (placed !== value) world.definitionsRead[placed] = definition }
 
     /** A read of [value] while its text for a facet's key is built: a stamp adds no step, so a cycle (SPEC §3.5, §6.3, §9). */
     private fun readInOwnText(read: Thunk, value: Value, span: Span): Bottom? {
@@ -367,6 +385,16 @@ internal class Evaluator(val world: World, val load: Moment) {
         // A field's value that reads the field itself closes a cycle of its own, in whichever contribution reads it.
         if (field.valueSpans.any { span.startsWithin(it) }) return null
         return Bottom.unsaid(refusal.refusing(key, field))
+    }
+
+    /** [value], or where it is a disjunction with no default whose arms are claims, built whole and answering every demand, that agree on
+     * their data, the first of them (SPEC §3.4). */
+    private fun chosenAsRead(value: Value): Value {
+        if (value !is DisjunctionValue || value.ambiguity != null || value.defaults.isNotEmpty() || holdsBottom(value.arms)) return value
+        if (value.arms.any { !it.thunk.isForced }) return value
+        val arms = value.arms.map { it.thunk.force() }
+        if (!arms.all { it.role == Role.CLAIM && it is KeyedValue && answersAsBuilt(it) }) return value
+        return if (meet.taking.agree(arms.map { arm -> dataOf(arm) { _, field -> field.thunk.force() } })) arms[0] else value
     }
 
     /** A read at [span] of the field [key] its claim leaves missing: ⊥, with no error of its own (SPEC §3.5). */
@@ -488,7 +516,8 @@ internal class Evaluator(val world: World, val load: Moment) {
         world.contractParts[base]?.let { part -> unnamedBy(part, key, field.span.isWritten, read, span)?.let { return it } }
         val value = asRead(read, span, shown)
         readInOwnText(field.thunk, value, span)?.let { return it }
-        return (if (role == Role.CLAIM && base.role == Role.CLAIM) missingRead(key, field, value, span) else null) ?: value
+        val chosen = chosenAsRead(value)
+        return (if (role == Role.CLAIM && base.role == Role.CLAIM) missingRead(key, field, chosen, span) else null) ?: chosen
     }
 
     /** Whether [claim], held by no field, is judged at its read at [span], where its refusals and demands are said (SPEC §3.5, §12.2). */
@@ -644,6 +673,7 @@ internal class Evaluator(val world: World, val load: Moment) {
         resolveDefault(shape).takeIf(::givesNoFunction)?.let { typeError(span, "${valueText(it)} is not a function") }
 
     private fun givesNoFunction(shape: Value): Boolean = when (shape) {
+        is TypeValue -> shape.type != PrimitiveType.FUNCTION
         is ConjunctionValue -> shape.parts.any(::givesNoFunction)
         is ScalarValue, is ConstraintValue, is KeyedValue, is ListValue -> true
         is DisjunctionValue -> shape.arms.all { givesNoFunction(it.thunk.force()) }
@@ -921,17 +951,6 @@ internal class Evaluator(val world: World, val load: Moment) {
             is Outcome.Ok -> result.value
             is Outcome.Refused -> result.bottomAt(span)
         }
-    }
-
-    /** A name twice in one literal, [written] as treadle writes it, of the field at [path], said once across comprehension rounds (SPEC §2.2, §12.2). */
-    fun duplicate(written: String, path: String, span: Span) {
-        errors.report(
-            TreadleError(
-                ErrorCode.DUPLICATE_NAME,
-                "${quoted(written)} is written twice in one literal — write its fields in the first",
-                span,
-            ).about(path),
-        )
     }
 
     /** A computed number as a value at [span]: an exact one sized against the budget as it is made, a refusal said there. */

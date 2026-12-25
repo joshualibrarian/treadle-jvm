@@ -41,6 +41,7 @@ import dev.everydaythings.treadle.syntax.UseEntry
 import dev.everydaythings.treadle.syntax.definitionsNamed
 import dev.everydaythings.treadle.syntax.describedExpr
 import dev.everydaythings.treadle.syntax.foldName
+import dev.everydaythings.treadle.syntax.mayWriteANameTwice
 import dev.everydaythings.treadle.syntax.meetOperands
 import dev.everydaythings.treadle.syntax.nestsNothing
 import dev.everydaythings.treadle.syntax.ungrouped
@@ -50,12 +51,14 @@ import dev.everydaythings.treadle.value.Bottom
 import dev.everydaythings.treadle.value.ClaimFields
 import dev.everydaythings.treadle.value.ConditionalRequirement
 import dev.everydaythings.treadle.value.ContainerReader
+import dev.everydaythings.treadle.value.Contribution
 import dev.everydaythings.treadle.value.FieldPlaces
 import dev.everydaythings.treadle.value.FormulaValue
 import dev.everydaythings.treadle.value.Generator
 import dev.everydaythings.treadle.value.KeyPredicate
 import dev.everydaythings.treadle.value.KeyRule
 import dev.everydaythings.treadle.value.LiteralId
+import dev.everydaythings.treadle.value.LiteralOfName
 import dev.everydaythings.treadle.value.Operand
 import dev.everydaythings.treadle.value.PatternValue
 import dev.everydaythings.treadle.value.PendingGenerator
@@ -139,8 +142,11 @@ internal class LiteralBinding(
     private var lastWritten: String? = null
     private val annotations = linkedMapOf<String, Binding>()
 
-    /** The [annotations] a shape's `@name?` entries write, which declare what is said of it (SPEC §4.4). */
-    private val declaring = hashSetOf<String>()
+    /** What a shape's `@name?` entries write, which declare what is said of it (SPEC §4.4). */
+    private val declared = linkedMapOf<String, Binding>()
+
+    /** Every entry of a name this literal writes more than once, where it may (SPEC §2.2). */
+    private val repeating: LiteralOfName? = if (mayWriteANameTwice(literal.entries)) LiteralOfName() else null
     private val fieldAnnotations = linkedMapOf<String, Binding>()
     private val keyRules = arrayListOf<KeyRule>()
     private val conditionals = arrayListOf<ConditionalRequirement>()
@@ -176,8 +182,8 @@ internal class LiteralBinding(
             fields = container,
             keyRules = keyRules,
             isClosed = closed,
-            annotations = annotations.filterKeys { it !in declaring },
-            declares = annotations.filterKeys { it in declaring },
+            annotations = meet.gather.heldTo(annotations, declared),
+            declares = declared,
             conditionals = conditionals,
             role = role,
             span = literal.span,
@@ -258,27 +264,23 @@ internal class LiteralBinding(
                 return
             }
         }
-        val prior = into[name] ?: fields[name]
-        when (Repeat.of(prior?.writtenByMalformedEntry, field.isMalformed)) {
-            Repeat.FIRST, Repeat.REPLACES -> bind(field, name, into)
-            Repeat.DUPLICATE -> {
-                if (!field.isMalformed) refusedForm(field, name)?.let(errors::report)
-                evaluator.duplicate(keyText(name), pathJoin(path, name), key.span)
-            }
-            Repeat.DROPPED -> Unit
-        }
+        // A malformed entry beside an entry of its name binds nothing (SPEC §2.2, §12.2).
+        if (field.isMalformed && (into[name] ?: fields[name]) != null) return
+        bind(field, name, into)
     }
 
-    /** [field] bound as [name] into [into], or among the annotations if it is one. */
+    /** [field] bound as [name] into [into], or among the annotations if it is one, meeting the entries of its name bound before it (SPEC
+     * §2.2). */
     private fun bind(field: Field, name: String, into: MutableMap<String, Binding>) {
-        val target = if (field.isAnnotation) annotations else into
-        if (bindsNothing(field, name, target)) return
-        if (field.isEdit) evaluator.world.editsWritten += field.span
         // An annotation's value is content, so it binds as a claim even inside a definition (SPEC §4.4).
         val declares = field.isAnnotation && field.isOptional && role == Role.VOCABULARY
-        if (field.isAnnotation) {
-            if (declares) declaring += name else declaring -= name
+        val target = when {
+            declares -> declared
+            field.isAnnotation -> annotations
+            else -> into
         }
+        if (bindsNothing(field, name, target)) return
+        if (field.isEdit) evaluator.world.editsWritten += field.span
         val valueRole = if (field.isAnnotation && !declares) Role.CLAIM else role
         val described = describedExpr(field.value)
         val describing = describing(field, described, valueRole)
@@ -360,17 +362,42 @@ internal class LiteralBinding(
                 keySpan = field.key.span,
             ),
             operands = { entry ->
-                reads.map { (term, termThunk, termReader) -> termOperand(term, termThunk, entry, field.isEdit, termReader, valueRole) }
+                val contribution = repeating?.let { Contribution(it.within(if (field.isAnnotation) "@$name" else name), entry) }
+                reads.map { (term, termThunk, termReader) ->
+                    termOperand(term, termThunk, entry, field.isEdit, termReader, valueRole, contribution)
+                }
             },
         )
-        target[name] = bound
+        target[name] = target[name]?.let { joined(name, it, bound, annotation = field.isAnnotation) } ?: bound
         if (describing != null) {
-            fieldAnnotations[name] = fieldAnnotationsFrom(describing, declarations, described.annotations.first().span, fieldPath)
+            val said = fieldAnnotationsFrom(describing, declarations, described.annotations.first().span, fieldPath)
+            fieldAnnotations[name] = fieldAnnotations[name]?.let { joined(name, it, said, annotation = true) } ?: said
         }
     }
 
+    /** Two entries of [name] in this literal, an [annotation]'s or a field's, as one: they meet as two literals' do (SPEC §2.2). */
+    private fun joined(name: String, earlier: Binding, later: Binding, annotation: Boolean): Binding = if (annotation) {
+        meet.gather.pooledAnnotations(mapOf(name to earlier), mapOf(name to later)).getValue(name)
+    } else {
+        meet.gather.joined(name, earlier, later, role)
+    }
+
+    /** [field], a template's or a computed key's, given at [key] as one of the entries of its name this literal writes (SPEC §2.2). */
+    private fun contributed(key: String, field: Binding): Binding {
+        val contribution = Contribution(repeating?.within(key) ?: return field, field)
+        return field.copy(operands = field.operands.map { it.contributed(contribution) })
+    }
+
     /** [term], written at [entry], as an operand: a literal is the field's own text, anything else a value handed to it (SPEC §9). */
-    private fun termOperand(term: Expr, thunk: Thunk, entry: Binding, isEdit: Boolean, reader: ContainerReader?, valueRole: Role): Operand {
+    private fun termOperand(
+        term: Expr,
+        thunk: Thunk,
+        entry: Binding,
+        isEdit: Boolean,
+        reader: ContainerReader?,
+        valueRole: Role,
+        contribution: Contribution?,
+    ): Operand {
         val readsFields = if (valueRole == Role.VOCABULARY) binder.fieldsRead(term).takeIf { it.outsideLiterals }?.names else null
         return Operand(
             thunk,
@@ -381,6 +408,7 @@ internal class LiteralBinding(
             readsFields?.let { names -> lazy { names.any(fieldScope::binds) } },
             Role.VOCABULARY.takeIf { namesShapes(term) } ?: valueRole,
             isEdit,
+            contribution = contribution,
         )
     }
 
@@ -441,28 +469,25 @@ internal class LiteralBinding(
         else -> null
     }
 
-    /** Whether [field] binds nothing as written: a repeated [name], or `=` in a shape, which writes it ⊥ (SPEC §2.2, §9). */
+    /** Whether [field] binds nothing as written: malformed beside an entry of its [name], or `=` in a shape, a malformed entry that writes
+     * its field ⊥ (SPEC §2.2, §9, §12.2). */
     private fun bindsNothing(field: Field, name: String, target: MutableMap<String, Binding>): Boolean {
         val refusal = if (field.isMalformed) null else refusedForm(field, name)
         // A template's were said before it generated anything ([refuseTemplateEdits]).
         if (refusal != null && site != LiteralSite.TEMPLATE) errors.report(refusal)
-        when (Repeat.of(target[name]?.writtenByMalformedEntry, field.isMalformed)) {
-            Repeat.FIRST -> Unit
+        when (Repeat.of(target[name]?.writtenByMalformedEntry, field.isMalformed || refusal != null)) {
+            Repeat.FIRST, Repeat.JOINS -> Unit
             Repeat.DROPPED -> return true
-            Repeat.DUPLICATE -> {
-                val written = if (field.isAnnotation) annotationPath("", name) else keyText(name)
-                evaluator.duplicate(written, if (field.isAnnotation) annotationPath(path, name) else pathJoin(path, name), field.key.span)
-                return true
-            }
             Repeat.REPLACES -> target.remove(name)
         }
         if (refusal == null) return false
         // Refused before its template generates anything, it gives no field (SPEC §7.2, §9).
         if (site == LiteralSite.TEMPLATE) return true
-        // Its name declared and written ⊥, as a malformed entry's field: demanding nothing, judged by no shape (SPEC §9, §12.2).
+        // Written ⊥, as a malformed entry's field: demanding nothing, judged by no shape (SPEC §9, §12.2).
         target[name] = Binding(
             thunk = Thunk.of(Bottom(refusal)),
             isWrittenOnlyByMalformedEntries = true,
+            writtenByMalformedEntry = true,
             places = FieldPlaces(span = field.span, valueSpan = field.value.span, keySpan = field.key.span),
         )
         return true
@@ -619,15 +644,6 @@ internal class LiteralBinding(
             )
             return
         }
-        // One rule per field in a literal (SPEC §4.3); across literals they compose.
-        if (conditionals.any { it.whenPresent == requirement.whenPresent }) {
-            errors.report(
-                ErrorCode.DUPLICATE_NAME,
-                requirement.span,
-                "${quoted("?${requirement.whenPresent}")} is written twice in one literal — write its fields in the first",
-            )
-            return
-        }
         val ruleSource = LiteralId()
         // An always-true key rule: it adds demands without closing the container; names read where it arms (SPEC §3.5).
         val required = Literal(requirement.shape.entries, requirement.shape.span)
@@ -745,24 +761,33 @@ internal class LiteralBinding(
                     }
                 }
             }
-            // A clash is a duplicate, as by hand, and a key written computed binds before what a generator gives (SPEC §2.2).
+            // A key given twice is one field, its entries met, placed where the first gives it; a key written computed binds before what a
+            // generator gives (SPEC §2.2, §3.7).
             val replacedMalformed = deferred.map { hashSetOf<String>() }
+            val placedBy = hashMapOf<String, Int>()
             val computedFirst = deferred.indices.sortedBy { deferred[it] !is DeferredEntry.ComputedField }
             for (index in computedFirst) {
                 for ((key, field) in generatedBy[index]) {
                     val earlier = (given[key] ?: fields[key])?.writtenByMalformedEntry
-                    when (given.putOnce(key, field, earlier, field.writtenByMalformedEntry)) {
-                        Repeat.REPLACES -> replacedMalformed[index] += key
-                        Repeat.DUPLICATE -> evaluator.duplicate(keyText(key), pathJoin(path, key), field.places.keySpan ?: field.span)
-                        Repeat.FIRST, Repeat.DROPPED -> Unit
+                    when (
+                        given.putEntry(key, field, earlier, field.writtenByMalformedEntry) { met, next ->
+                            joined(key, met, next, false)
+                        }
+                    ) {
+                        Repeat.REPLACES -> {
+                            replacedMalformed[index] += key
+                            placedBy[key] = index
+                        }
+                        Repeat.FIRST, Repeat.JOINS -> placedBy.putIfAbsent(key, index)
+                        Repeat.DROPPED -> Unit
                     }
                 }
             }
             computedSoFar += given.keys
             for ((index, deferredEntry) in deferred.withIndex()) {
-                val generated = generatedBy[index]
-                if (deferredEntry is DeferredEntry.Generating) generated.values.forEach(evaluator.world::generated)
-                placed.add(Placed(deferredEntry.after, generated.filterKeys { given[it] === generated[it] }, replacedMalformed[index]))
+                val own = generatedBy[index].keys.filter { placedBy[it] == index }.associateWith { given.getValue(it) }
+                if (deferredEntry is DeferredEntry.Generating) own.values.forEach(evaluator.world::generated)
+                placed.add(Placed(deferredEntry.after, own, replacedMalformed[index]))
             }
             return Produced(placed, rules, failures)
         }
@@ -793,7 +818,7 @@ internal class LiteralBinding(
         say: (TreadleError) -> Unit,
     ): Bottom? {
         val produced = try {
-            evaluator.comprehensions.generate(generator, writtenScope, role, wholeScope, path, into, failures) ?: return null
+            evaluator.comprehensions.generate(generator, writtenScope, role, wholeScope, path, into, failures, ::contributed) ?: return null
         } catch (_: WaitsForRun) {
             // Which fields exist is known at load (SPEC §7.2, §10.4).
             Bottom.of(

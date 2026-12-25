@@ -24,7 +24,7 @@ public class Binding internal constructor(
     internal val declares: Thunk? = null,
     /** Every contribution to it was a malformed entry's, so it is ⊥ with its error said already (SPEC §12.2). */
     internal val isWrittenOnlyByMalformedEntries: Boolean = false,
-    /** Written by a malformed entry, which is never a duplicate and never makes one (SPEC §12.2). */
+    /** Written by a malformed entry, which binds only where no well-formed entry of its literal writes its name (SPEC §12.2). */
     internal val writtenByMalformedEntry: Boolean = false,
     /** Where it and its parts are written. */
     internal val places: FieldPlaces = FieldPlaces(),
@@ -100,6 +100,8 @@ internal open class Operand(
     val isEdit: Boolean = false,
     /** What the field's key rules judged: the shapes they give order its keys first (SPEC §3.7). */
     val ruled: Boolean = false,
+    /** The literal it is written in, where that may write its name more than once: its entries there meet in no order (SPEC §2.2). */
+    val contribution: Contribution? = null,
 ) {
     /** The role it is written in: what an edit after it keeps of it (SPEC §3.2, §9). */
     val role: Role get() = writtenRole ?: thunk.force().role
@@ -121,7 +123,29 @@ internal open class Operand(
         return relocated(Thunk.lazy(span = thunk.span) { read(container) })
     }
 
-    protected open fun relocated(read: Thunk): Operand = Operand(read, entry, kind, null, span, readsFields, writtenRole, isEdit, ruled)
+    protected open fun relocated(read: Thunk): Operand =
+        Operand(read, entry, kind, null, span, readsFields, writtenRole, isEdit, ruled, contribution)
+
+    /** This operand written as [contribution] says. */
+    open fun contributed(contribution: Contribution): Operand =
+        Operand(thunk, entry, kind, reader, span, readsFields, writtenRole, isEdit, ruled, contribution)
+
+    /** This operand, an edit beside another of its field in one literal, replacing nothing: [refused] (SPEC §2.2, §9). */
+    fun refusedEdit(refused: Bottom): Operand =
+        Operand(Thunk.of(refused), entry, kind, null, span, null, writtenRole, isEdit = false, ruled = ruled, contribution = contribution)
+}
+
+/** One entry of a name in a literal that may write it more than once: the literal's entries of one name meet in no order (SPEC §2.2, §9). */
+internal class Contribution(val literal: LiteralOfName, val entry: Any) {
+    /** What this entry writes at [key], in the literal of every entry of that name its literal's entries of this name write. */
+    fun within(key: String): Contribution = Contribution(literal.within(key), entry)
+}
+
+/** The entries of one name in one literal, whichever block of the literal writes them; and so on down (SPEC §2.2). */
+internal class LiteralOfName {
+    private val named = HashMap<String, LiteralOfName>()
+
+    fun within(key: String): LiteralOfName = named.getOrPut(key) { LiteralOfName() }
 }
 
 /** A key rule's shape claiming the field, judging its data only where [dataOnly] (SPEC §4.2). */
@@ -138,6 +162,8 @@ internal class RuleOperand(
     val judged: List<Operand>,
 ) : Operand(shape, entry, Kind.HANDED, reader, rule.span, writtenRole = Role.VOCABULARY) {
     override fun relocated(read: Thunk): Operand = RuleOperand(read, entry, rule, dataOnly, null, judging, judged)
+
+    override fun contributed(contribution: Contribution): Operand = this
 
     /** This rule judging [operands] instead. */
     fun judging(operands: List<Operand>): RuleOperand = RuleOperand(thunk, entry, rule, dataOnly, reader, judging, operands)
@@ -181,7 +207,7 @@ internal class FieldPlaces(
     val span: Span = Span.SYNTHETIC,
     /** Where its value is written, which an error the field's meet makes points at. */
     val valueSpan: Span? = null,
-    /** Where its key is written, which a duplicate is said at (SPEC §2.2). */
+    /** Where its key is written, which the field's own errors are said at (SPEC §2.7, §12.2). */
     val keySpan: Span? = null,
 )
 

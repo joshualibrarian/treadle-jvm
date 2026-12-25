@@ -8,6 +8,7 @@ import dev.everydaythings.treadle.listed
 import dev.everydaythings.treadle.patternText
 import dev.everydaythings.treadle.quoted
 import dev.everydaythings.treadle.stringText
+import dev.everydaythings.treadle.taggedText
 import dev.everydaythings.treadle.withinHostStack
 import java.math.BigDecimal
 import java.math.MathContext
@@ -24,7 +25,9 @@ internal fun valueText(value: Value, byKeys: Boolean = false): String = when (va
     is BooleanValue -> value.value.toString()
     is NullValue -> "null"
     is InstantValue -> instantText(value.epochMillis)
+    is TaggedValue -> taggedText(value.tag, value.text)
     is TypeValue -> value.type.spelled
+    is TagTypeValue -> "#${value.tag}"
     is PatternValue -> patternText(value.pattern.source)
     is MeasureValue -> quoted("~${value.name}")
     is AxisKeyValue -> quoted("~${value.axis}.${keyText(value.key)}")

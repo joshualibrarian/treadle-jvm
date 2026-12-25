@@ -41,6 +41,13 @@ class HostFunctionsTest {
     }
 
     @Test
+    fun `a host's function meets a contract's #function, and its calls are answered`() {
+        val evaluation = loadOne("\$tools: { twice: #function }\nfour: \$tools.twice(2)").assertClean()
+        val twice = HostFunction { (x) -> (x as Long) * 2 }
+        assertEquals(4L, evaluation.runField("four", mapOf("tools" to mapOf("twice" to twice))).value.toHost())
+    }
+
+    @Test
     fun `a call of a host's function waits for the run, which answers it`() {
         val evaluation = loadOne(
             pantryContract + at + "p: \$pantry.restock({ item: \"flour\" }, at)\nq: \$pantry.restock({ item: \"saffron\" }, at)",
@@ -158,12 +165,12 @@ class HostFunctionsTest {
         val functions = Pantry().functions
         val source = pantryContract + "same: \$pantry.restock & \$pantry.restock\nother: \$pantry.restock & \$pantry.within"
         val atLoad = loadOne(source, options = LoadOptions(constants = mapOf("pantry" to functions)))
-        assertEquals(listOf("other: a function meets only `_` and itself, not another function"), atLoad.messages())
+        assertEquals(listOf("other: a function meets only `_`, `#function` and itself, not another function"), atLoad.messages())
         assertIs<FunctionValue>(atLoad.field("same"))
         val evaluation = loadOne(source).assertClean()
         assertIs<FunctionValue>(evaluation.runField("same", mapOf("pantry" to functions)).value)
         assertEquals(
-            listOf("other: a function meets only `_` and itself, not another function"),
+            listOf("other: a function meets only `_`, `#function` and itself, not another function"),
             evaluation.runField("other", mapOf("pantry" to functions)).errors.map { it.message },
         )
     }

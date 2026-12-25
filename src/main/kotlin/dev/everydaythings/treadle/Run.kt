@@ -163,7 +163,8 @@ public class Run @JvmOverloads constructor(
         )
         return evaluator.within(moment) {
             // What the run leaves undecided is settled as when a load is whole (SPEC §3.4, §10.4).
-            val value = Sweep(Errors(), meter, moment.meet).settle(Thunk.buildingAt(path, block = compute), path.orEmpty())
+            val settling = Sweep(Errors(), meter, moment.meet, formulas = evaluator.formulas)
+            val value = settling.settle(Thunk.buildingAt(path, block = compute), path.orEmpty())
             // A run reports what is wrong in its result and what its meets set aside, on the budget its export is charged to (SPEC §10.4).
             Sweep(said, meter, moment.meet).run {
                 collectClaimBottoms(value, path.orEmpty())

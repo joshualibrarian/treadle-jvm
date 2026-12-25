@@ -37,7 +37,7 @@ class EditTest {
     }
 
     @Test
-    fun `the hint to write = is offered between the chain's own literals, never for a value a name, a call, a ternary or an arm gives`() {
+    fun `the hint to write = is offered between a chain's literals, never for a value a name, call, ternary, arm or sibling entry gives`() {
         fun message(vararg sources: String): String = loadMany(*sources).messages().single()
         assertTrue(message("x: { a: 1 } & { a: 2 }").endsWith(EDIT_HINT))
         assertTrue(message("x: { a: 1 }", "x: { a: 2 }").endsWith(EDIT_HINT))
@@ -48,6 +48,8 @@ class EditTest {
             listOf("x: { a: 1 } & (true ? { a: 2 } : {})"),
             listOf("e: { a = 2 }\nx: { a: 1 } & e"),
             listOf("e: 2\nx: 1", "x: e"),
+            listOf("x: 1\nx: 2"),
+            listOf("x: { a: 1 }\nx: { a: 2 }"),
         )) {
             assertFalse("write `=`" in message(*sources.toTypedArray()), sources.joinToString(" / "))
         }

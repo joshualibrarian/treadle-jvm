@@ -100,9 +100,10 @@ internal class Meets(private val evaluator: Evaluator) {
         val marking = setOf(mapOf(Marking() to 1))
         val arms = terms.zip(values).flatMap { (term, value) ->
             val starred = term is DefaultMark
-            fun arm(thunk: Thunk, marked: Boolean) = DisjunctionValue.Arm(thunk, marked, if (marked) marking else emptySet())
+            fun arm(thunk: Thunk, marked: Boolean, via: DisjunctionValue? = null) =
+                DisjunctionValue.Arm(thunk, marked, if (marked) marking else emptySet(), via)
             if (value is DisjunctionValue) {
-                value.arms.map { arm(it.thunk, starred || it.isDefault) }
+                value.arms.map { arm(it.thunk, starred || it.isDefault, value) }
             } else {
                 // An arm hands over its value, never an edit (SPEC §9).
                 listOf(arm(Thunk.of(meet.gather.handed(value)), starred))

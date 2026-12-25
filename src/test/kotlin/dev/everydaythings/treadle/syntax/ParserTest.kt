@@ -76,6 +76,19 @@ class ParserTest {
         fun `doc comments attach to the entry below`() {
             assertEquals(listOf("The recipe.", "Continued."), field("/// The recipe.\n/// Continued.\nrecipe: 1").docs)
         }
+
+        @Test
+        fun `a path is its nesting written out, its doc comment its last key's, and a function at its end spans from its name`() {
+            val mars = field("/// Drawn as a bar.\nmars.presentation.bar: true")
+            val presentation = assertIs<Field>(assertIs<StructLiteral>(mars.value).entries.single())
+            val bar = assertIs<Field>(assertIs<StructLiteral>(presentation.value).entries.single())
+            assertEquals(listOf(emptyList(), emptyList(), listOf("Drawn as a bar.")), listOf(mars.docs, presentation.docs, bar.docs))
+            assertEquals(listOf("mars", "presentation", "bar"), listOf(mars, presentation, bar).map { (it.key as NameKey).name })
+            assertEquals("true", assertIs<Reference>(bar.value).name)
+            val source = "tools.double(x): x * 2"
+            val double = assertIs<Field>(assertIs<StructLiteral>(field(source).value).entries.single())
+            assertEquals("double(x): x * 2", source.at(assertIs<FunctionLiteral>(double.value).span))
+        }
     }
 
     @Nested

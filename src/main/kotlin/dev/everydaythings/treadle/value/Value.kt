@@ -31,6 +31,8 @@ public enum class PrimitiveType(public val label: String) {
     STRING("string"),
     PATTERN("pattern"),
     INSTANT("instant"),
+    COLOR("color"),
+    FUNCTION("function"),
     ;
 
     /** The type as a document writes it, with its `#`. */
@@ -181,7 +183,7 @@ internal val Value.declares: Map<String, Binding>
         else -> emptyMap()
     }
 
-/** A value with no parts: a number, a string, a boolean, null, an instant or a quantity. */
+/** A value with no parts: a number, a string, a boolean, null, an instant, a colour or a quantity. */
 public sealed interface ScalarValue : Value
 
 /** A number (SPEC §5.1): [exact] for an integer or a rational, null for a float; [value], its nearest double, ±Infinity past one. */
@@ -310,6 +312,24 @@ public class InstantValue internal constructor(
     }
 }
 
+/** A value a tag writes and holds by its canonical [text]: a colour, `#` and six lowercase hex digits, then two for alpha where it is not
+ * 255 (SPEC §8.4), or a value of a host's own [tag] (SPEC §8.1). */
+public class TaggedValue internal constructor(
+    public val tag: String,
+    public val text: String,
+    override val span: Span = Span.SYNTHETIC,
+    override val role: Role = Role.CLAIM,
+) : ScalarValue {
+    internal fun copy(span: Span = this.span, role: Role = this.role): TaggedValue = TaggedValue(tag, text, span, role)
+
+    override fun equals(other: Any?): Boolean =
+        this === other || other is TaggedValue && tag == other.tag && text == other.text && span == other.span && role == other.role
+
+    override fun hashCode(): Int = hashOf(tag, text, span, role)
+
+    override fun toString(): String = valueText(this)
+}
+
 /** A number in a unit (SPEC §6.2): [units] each to its power, in the order they arose — `90km/h` is `km`¹ `h`⁻¹. */
 public class QuantityValue internal constructor(
     public val number: NumberValue,
@@ -364,6 +384,22 @@ public class TypeValue internal constructor(
         this === other || other is TypeValue && type == other.type && span == other.span && role == other.role
 
     override fun hashCode(): Int = hashOf(type, span, role)
+
+    override fun toString(): String = valueText(this)
+}
+
+/** The type of a host's own [tag], `#sku`, which admits exactly its values (SPEC §8.1). */
+public class TagTypeValue internal constructor(
+    public val tag: String,
+    override val span: Span = Span.SYNTHETIC,
+    override val role: Role = Role.VOCABULARY,
+) : ConstraintValue {
+    internal fun copy(span: Span = this.span, role: Role = this.role): TagTypeValue = TagTypeValue(tag, span, role)
+
+    override fun equals(other: Any?): Boolean =
+        this === other || other is TagTypeValue && tag == other.tag && span == other.span && role == other.role
+
+    override fun hashCode(): Int = hashOf(tag, span, role)
 
     override fun toString(): String = valueText(this)
 }
@@ -757,12 +793,14 @@ public class DisjunctionValue internal constructor(
         public val isDefault: Boolean,
         /** For each way meets made it, how often it carries each written `*`, which decide its default (SPEC §3.4). */
         internal val marks: Set<Map<Marking, Int>> = emptySet(),
+        /** The disjunction a written disjunction brought it in, which reflection names it by (SPEC §12.3). */
+        internal val via: DisjunctionValue? = null,
     ) {
         /** The alternative, read on first use. */
         public val value: Value get() = forced(thunk)
 
         internal fun copy(isDefault: Boolean = this.isDefault, marks: Set<Map<Marking, Int>> = this.marks): Arm =
-            Arm(thunk, isDefault, marks)
+            Arm(thunk, isDefault, marks, via)
 
         override fun equals(other: Any?): Boolean =
             this === other || other is Arm && thunk == other.thunk && isDefault == other.isDefault && marks == other.marks
@@ -806,6 +844,8 @@ public class FormulaValue internal constructor(
     internal val writtenAt: String? = path,
     /** For a range whose bound waits, what the load knows of it: ⊥ for a value it excludes, which is refused at load (SPEC §10.4). */
     internal val refusing: ((Value) -> Bottom?)? = null,
+    /** A claim's choice whose arms hold a formula: read at each run in place of [body], which decides it (SPEC §3.4, §10.4). */
+    internal val choice: Value? = null,
 ) : Value {
     /** The formula as written: the one it reads whole, or itself. */
     internal val written: FormulaValue get() = readOf ?: this
@@ -815,11 +855,11 @@ public class FormulaValue internal constructor(
         role: Role = this.role,
         constraints: List<Value> = this.constraints,
         path: String? = this.path,
-    ): FormulaValue = FormulaValue(body, scope, span, role, constraints, path, readOf, inBody, answeredAtRun, writtenAt, refusing)
+    ): FormulaValue = FormulaValue(body, scope, span, role, constraints, path, readOf, inBody, answeredAtRun, writtenAt, refusing, choice)
 
     override fun equals(other: Any?): Boolean =
         this === other || other is FormulaValue && body == other.body && scope == other.scope && span == other.span && role == other.role &&
-            constraints == other.constraints
+            constraints == other.constraints && choice === other.choice
 
     override fun hashCode(): Int = hashOf(body, scope, span, role, constraints)
 
@@ -895,8 +935,10 @@ private fun Value.withOtherRole(role: Role): Value = when (this) {
     is BooleanValue -> copy(role = role)
     is NullValue -> copy(role = role)
     is InstantValue -> copy(role = role)
+    is TaggedValue -> copy(role = role)
     is QuantityValue -> copy(role = role)
     is TypeValue -> copy(role = role)
+    is TagTypeValue -> copy(role = role)
     is RangeValue -> copy(role = role)
     is PatternValue -> copy(role = role)
     is MeasureValue -> copy(role = role)
@@ -912,25 +954,26 @@ private fun Value.withOtherRole(role: Role): Value = when (this) {
 }
 
 /** This value at [span] where it is written nowhere: a scalar or a constraint an expression made, never a container (SPEC §12.2). */
-internal fun Value.writtenAt(span: Span): Value = if (this.span.isWritten) {
-    this
-} else {
-    when (this) {
-        is NumberValue -> copy(span = span)
-        is StringValue -> copy(span = span)
-        is BooleanValue -> copy(span = span)
-        is NullValue -> copy(span = span)
-        is InstantValue -> copy(span = span)
-        is QuantityValue -> copy(span = span)
-        is TypeValue -> copy(span = span)
-        is RangeValue -> copy(span = span)
-        is PatternValue -> copy(span = span)
-        is MeasureValue -> copy(span = span)
-        is AxisKeyValue -> copy(span = span)
-        is AxisKeysValue -> copy(span = span)
-        is ConjunctionValue -> copy(span = span)
-        is Bottom, is Top, is Awaiting, is KeyedValue, is ListValue, is DisjunctionValue, is FormulaValue, is FunctionValue -> this
-    }
+internal fun Value.writtenAt(span: Span): Value = if (this.span.isWritten) this else copiedAt(span)
+
+/** This value, a value of its own, placed at [span]; one that carries no place, itself. */
+internal fun Value.copiedAt(span: Span): Value = when (this) {
+    is NumberValue -> copy(span = span)
+    is StringValue -> copy(span = span)
+    is BooleanValue -> copy(span = span)
+    is NullValue -> copy(span = span)
+    is InstantValue -> copy(span = span)
+    is TaggedValue -> copy(span = span)
+    is QuantityValue -> copy(span = span)
+    is TypeValue -> copy(span = span)
+    is TagTypeValue -> copy(span = span)
+    is RangeValue -> copy(span = span)
+    is PatternValue -> copy(span = span)
+    is MeasureValue -> copy(span = span)
+    is AxisKeyValue -> copy(span = span)
+    is AxisKeysValue -> copy(span = span)
+    is ConjunctionValue -> copy(span = span)
+    is Bottom, is Top, is Awaiting, is KeyedValue, is ListValue, is DisjunctionValue, is FormulaValue, is FunctionValue -> this
 }
 
 /** A shape wrote it empty, `{}` or `[]`: the empty value, even with optional fields added (SPEC §4.3). */

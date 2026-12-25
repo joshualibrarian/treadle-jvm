@@ -112,6 +112,9 @@ public class Evaluation internal constructor(
     /** Each definition's shape, by its path. */
     internal val shapes: Map<String, Value> by lazy { definitionsHeld.mapValues { it.value.value } }
 
+    /** Each definition's value a reference placed where it reads it, by identity, with the definition it read (SPEC §4.5). */
+    internal val definitionsRead: Map<Value, Definition> get() = evaluator.world.definitionsRead
+
     /** Each definition's shape as the contracts read it, where one did, by its path (SPEC §10.3). */
     internal val contractShapes: Map<String, Value> by lazy {
         asked { evaluator.world.contractDefinitions.values.filter { !stopped && it.thunk.isForced }.associate { it.path to it.value } }
@@ -259,7 +262,7 @@ public class Evaluation internal constructor(
             shape is DisjunctionValue && read.arms.size == shape.arms.size &&
                 read.arms.indices.all { read.arms[it].thunk === shape.arms[it].thunk }
         is ListValue -> shape is ListValue && read.itemThunks === shape.itemThunks && read.tailThunk === shape.tailThunk
-        else -> false
+        else -> definitionsRead[read]?.value === shape
     }
 
     /** [met], a container the meet made, written where its later claim was: where what it leaves unanswered is said (SPEC §12.2). */

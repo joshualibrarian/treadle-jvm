@@ -21,6 +21,8 @@ public class LoadOptions(
     public val standardLibrary: Boolean = true,
     /** Asked now and then whether to go on, where the host may cancel a load it no longer needs. */
     public val cancellation: LoadCancellation? = null,
+    /** The host's own tags, each by its name, with its parser, which the load's runs read too (SPEC §8.1). */
+    public val tags: Map<String, TagParser> = emptyMap(),
 ) {
     /** These options with [budgets]. */
     public fun withBudgets(budgets: Budgets): LoadOptions = copy(budgets = budgets)
@@ -43,6 +45,9 @@ public class LoadOptions(
     /** These options with [cancellation]. */
     public fun withCancellation(cancellation: LoadCancellation?): LoadOptions = copy(cancellation = cancellation)
 
+    /** These options with [tags]. */
+    public fun withTags(tags: Map<String, TagParser>): LoadOptions = copy(tags = tags)
+
     private fun copy(
         budgets: Budgets = this.budgets,
         constants: Map<String, Any?> = this.constants,
@@ -51,11 +56,17 @@ public class LoadOptions(
         declarations: Declarations? = this.declarations,
         standardLibrary: Boolean = this.standardLibrary,
         cancellation: LoadCancellation? = this.cancellation,
-    ): LoadOptions = LoadOptions(budgets, constants, imports, bundleName, declarations, standardLibrary, cancellation)
+        tags: Map<String, TagParser> = this.tags,
+    ): LoadOptions = LoadOptions(budgets, constants, imports, bundleName, declarations, standardLibrary, cancellation, tags)
 
     override fun toString(): String =
         "LoadOptions(budgets=$budgets, constants=${constants.keys}, imports=${imports != null}, bundleName=$bundleName, " +
-            "declarations=${declarations != null}, standardLibrary=$standardLibrary, cancellation=${cancellation != null})"
+            "declarations=${declarations != null}, standardLibrary=$standardLibrary, cancellation=${cancellation != null}, tags=${tags.keys})"
+}
+
+/** A host's tag's parser: the canonical text of the value [payload] writes, or null where it is no payload of the tag (SPEC §8.1). */
+public fun interface TagParser {
+    public fun parse(payload: String): String?
 }
 
 /** How [parse] reads a fragment. */

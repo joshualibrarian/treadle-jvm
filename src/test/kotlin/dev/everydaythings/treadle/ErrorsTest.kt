@@ -10,11 +10,8 @@ import kotlin.test.assertTrue
 class ErrorsTest {
     @Test
     fun `an error formats on one line, its code first, then its place where it has one`() {
-        val duplicate = load(listOf(Fragment("kitchen", "serves: 4\nserves: 5"))).verify().single()
-        assertEquals(
-            "duplicate-name: kitchen:2:1: `serves` is written twice in one literal — write its fields in the first",
-            duplicate.format(),
-        )
+        val duplicate = load(listOf(Fragment("kitchen", "serves = 4\nserves = 5"))).verify().single()
+        assertEquals("duplicate-name: kitchen:2:1: `serves` is edited twice in one literal — keep one edit", duplicate.format())
         assertTrue("--> kitchen:2:1" in duplicate.render(), duplicate.render())
         // A budget exhausted by evaluation, and a missing @schema, belong to the whole load (SPEC §12.2).
         val steps = LoadOptions(budgets = Budgets(steps = 1_000))
@@ -136,11 +133,18 @@ class ErrorsTest {
     }
 
     @Test
-    fun `a name written twice is said at its second key, past any sigil`() {
-        val source = "x: { a: 1, a: 2, #d: 1, #d: 2, @n: 1, @n: 2, \"q r\": 1, \"q r\": 2, (\"s\"): 1, (\"s\"): 2 }"
+    fun `two edits of one field in one literal are said at the later, naming the earlier`() {
+        val source = "x: { a = 1, a = 2, @n = 1, @n = 2, \"q r\" = 1, \"q r\" = 2, (\"s\") = 1, (\"s\") = 2 }"
         assertEquals(
-            listOf("duplicate-name a", "duplicate-name d", "duplicate-name n", "duplicate-name \"q r\"", "duplicate-name (\"s\")"),
-            loadOne(source).verify().map { "${it.code.text} ${source.at(it.span)}" },
+            listOf(
+                "duplicate-name | a = 2 | a = 1",
+                "duplicate-name | @n = 2 | @n = 1",
+                "duplicate-name | \"q r\" = 2 | \"q r\" = 1",
+                "duplicate-name | (\"s\") = 2 | (\"s\") = 1",
+            ),
+            loadOne(source).verify().map { error ->
+                (listOf(error.code.text, source.at(error.span)) + error.related.map { source.at(it.span) }).joinToString(" | ")
+            },
         )
     }
 

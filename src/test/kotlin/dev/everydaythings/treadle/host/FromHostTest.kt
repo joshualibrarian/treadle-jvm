@@ -7,6 +7,7 @@ import dev.everydaythings.treadle.LoadOptions
 import dev.everydaythings.treadle.Run
 import dev.everydaythings.treadle.assertClean
 import dev.everydaythings.treadle.codes
+import dev.everydaythings.treadle.color
 import dev.everydaythings.treadle.exact
 import dev.everydaythings.treadle.formula
 import dev.everydaythings.treadle.fromHost
@@ -204,6 +205,21 @@ class FromHostTest {
         val run = Run(held, mapOf("site" to fromHost(mapOf("port" to Double.NaN)))).evaluate(held.formula("x"))
         val said = run.errors.map { it.message }
         assertEquals(listOf("\$site.port: the host's answer NaN is not finite, and treadle has no infinity or NaN"), said)
+    }
+
+    @Test
+    fun `a host builds a colour from its text, and its string stays a string`() {
+        fun handed(value: Any) =
+            load(listOf(Fragment("main", "\$s: { c: #color }\na: \$s.c")), LoadOptions(constants = mapOf("s" to mapOf("c" to value))))
+        assertEquals(mapOf("a" to "#aabbcc"), handed(color("#ABC")).assertClean().toHost())
+        assertEquals("color`#00000088`", color("#0008").toString())
+        assertEquals(
+            listOf(
+                "\$s.c: the host's text \"orange\" is not a colour — write `#` and three, four, six or eight hex digits: `#f28c00`, or `#f28c0080` with alpha",
+            ),
+            handed(color("orange")).messages(),
+        )
+        assertEquals(listOf("\$s.c: the host's answer does not satisfy `\$s` — \"#aabbcc\" is not a #color"), handed("#aabbcc").messages())
     }
 
     @Test

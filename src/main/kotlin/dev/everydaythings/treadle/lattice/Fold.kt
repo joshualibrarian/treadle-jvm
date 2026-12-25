@@ -354,15 +354,26 @@ internal class Fold(private val meet: Meet) {
             // A malformed entry's ⊥ is the field's; what is beside it is judged once the load is whole (SPEC §12.2).
             val malformed = terms.firstOrNull { it.entry.isWrittenOnlyByMalformedEntries }
             if (malformed != null) {
-                val rest = terms.filter { !it.entry.isWrittenOnlyByMalformedEntries }
+                val beside = terms.filter { !it.entry.isWrittenOnlyByMalformedEntries }
                 // Between fragments read as the field is built, so a contribution that reads the field closes a cycle of its own (SPEC §12.2).
-                if (rest.isNotEmpty()) {
-                    val read = { of(rest, path, own = own) }
+                if (beside.isNotEmpty()) {
+                    val read = { besideMalformed(beside) }
                     meet.setAside(path, if (started.site == null) Thunk.of(read()) else Thunk.lazy(compute = read))
                 }
                 return malformed.thunk.force()
             }
             return eachJudged(operandsMet())
+        }
+
+        /** What [beside] a malformed entry's ⊥ come to: their meet, its fields' faults said; where it is ⊥ itself, the field's fault, each entry
+         * by itself instead, its own faults said and no other's (SPEC §12.2). */
+        private fun besideMalformed(beside: List<Operand>): Value {
+            val met = of(beside, path, own = own)
+            if (met !is Bottom || met.error.code.isBudget) return met
+            val entries = beside.groupBy { it.entry }.values
+            if (entries.size == 1) return met
+            for (entry in entries) meet.setAside(path, Thunk.lazy { of(entry, path, own = own) })
+            return Top(span = Span.SYNTHETIC)
         }
 
         /** Each entry's terms, the operands of the field, in order (SPEC §12.2). */
@@ -534,7 +545,7 @@ internal class Fold(private val meet: Meet) {
         /** This term holding [value], an arm or what the claims before it came to: met as the claim it is, its fields its own operands (SPEC
          * §3.4). */
         private fun Operand.holding(value: Value) =
-            Operand(Thunk.of(value), entry, Operand.Kind.WRITTEN, span = span, isEdit = isEdit, ruled = ruled)
+            Operand(Thunk.of(value), entry, Operand.Kind.WRITTEN, span = span, isEdit = isEdit, ruled = ruled, contribution = contribution)
 
         /** The chain's containers, where every term is one of one kind or `_`: gathered in one pass, then `_` met in as written (SPEC §3.3). */
         private fun gathered(): Value? {
@@ -554,7 +565,12 @@ internal class Fold(private val meet: Meet) {
                         SequenceValue(emptyMap(), role = value.role, span = value.span, isWrittenEmpty = true)
                     else -> return null
                 }
-                Gathered(container, handed = terms[index].kind == Operand.Kind.HANDED, ruled = terms[index].ruled)
+                Gathered(
+                    container,
+                    handed = terms[index].kind == Operand.Kind.HANDED,
+                    ruled = terms[index].ruled,
+                    contribution = terms[index].contribution,
+                )
             }
             // Met where the chain is written, as each of its steps is (SPEC §12.2).
             val containersMet = meet.within(started.copy(site = started.site ?: terms[containers.first()].span)) {
@@ -642,7 +658,8 @@ internal class Fold(private val meet: Meet) {
             fun written(from: Int, to: Int) = !handedBefore.any(from, to)
             val laterEntry = when {
                 started.betweenShapes || stamped -> LaterEntry.NONE
-                written(earlierFrom, earlierTo) && written(laterFrom, laterTo) && !atEdit -> LaterEntry.SEPARATE
+                written(earlierFrom, earlierTo) && written(laterFrom, laterTo) && !atEdit &&
+                    !siblings(earlierFrom, earlierTo, laterFrom, laterTo) -> LaterEntry.SEPARATE
                 (minOf(laterFrom, laterTo)..maxOf(laterFrom, laterTo)).any {
                     terms[it].kind == Operand.Kind.HANDED &&
                         terms[it].entry.lastEdit != null
@@ -651,6 +668,14 @@ internal class Fold(private val meet: Meet) {
                 else -> LaterEntry.NONE
             }
             return context.copy(laterEntry = laterEntry)
+        }
+
+        /** Whether a term of [laterFrom] to [laterTo] is written by another entry of its name in one literal than one of [earlierFrom] to
+         * [earlierTo], which replaces nothing of it (SPEC §2.2, §9). */
+        private fun siblings(earlierFrom: Int, earlierTo: Int, laterFrom: Int, laterTo: Int): Boolean {
+            fun span(from: Int, to: Int) = terms.subList(minOf(from, to), maxOf(from, to) + 1).mapNotNull { it.contribution }
+            val earlier = span(earlierFrom, earlierTo)
+            return span(laterFrom, laterTo).any { later -> earlier.any { it.literal === later.literal && it.entry !== later.entry } }
         }
 
         /** One side of the chain, its shapes or its claims: their meet so far, and the terms from the first to the last that wrote it. */

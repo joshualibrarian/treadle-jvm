@@ -9,7 +9,7 @@ import java.math.BigInteger
 internal val PREDECLARED_CONSTANTS: Set<String> = setOf("true", "false", "null")
 
 /** The primitive types' names, which no document declares (SPEC §2.3). */
-internal val PRIMITIVE_TYPE_NAMES: Set<String> = setOf("int", "rational", "float", "string", "pattern", "instant")
+internal val PRIMITIVE_TYPE_NAMES: Set<String> = setOf("int", "rational", "float", "string", "pattern", "instant", "color", "function")
 
 /** The tag of `` pattern`…` `` (SPEC §8.2), which a key rule's key is written with too (SPEC §4.2). */
 internal const val PATTERN_TAG: String = "pattern"
@@ -17,8 +17,11 @@ internal const val PATTERN_TAG: String = "pattern"
 /** The tag of `` instant`…` `` (SPEC §8.3). */
 internal const val INSTANT_TAG: String = "instant"
 
+/** The tag of `` color`…` `` (SPEC §8.4). */
+internal const val COLOR_TAG: String = "color"
+
 /** The tags the language gives a parser (SPEC §8.1). */
-internal val CORE_TAGS: Set<String> = setOf(PATTERN_TAG, INSTANT_TAG)
+internal val CORE_TAGS: Set<String> = setOf(PATTERN_TAG, INSTANT_TAG, COLOR_TAG)
 
 /** A node of the syntax tree. */
 @UnstableTreadleApi

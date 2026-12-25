@@ -6,6 +6,7 @@ import dev.everydaythings.treadle.Span
 import dev.everydaythings.treadle.TreadleError
 import dev.everydaythings.treadle.UnicodeEscape
 import dev.everydaythings.treadle.codePointName
+import dev.everydaythings.treadle.listed
 import dev.everydaythings.treadle.quoted
 import dev.everydaythings.treadle.scanCodePointEscape
 import dev.everydaythings.treadle.writtenText
@@ -125,7 +126,7 @@ internal class Lexer(
         val start = position
         val refusal = TreadleError(
             ErrorCode.UNEXPECTED_CHARACTER,
-            "this payload has no tag — write ${CORE_TAGS.joinToString(" or ") { quoted("$it`…`") }}",
+            "this payload has no tag — write ${listed(CORE_TAGS.map { quoted("$it`…`") }, last = " or ")}",
             span(start, start + 1),
         )
         refused.add(refusal)

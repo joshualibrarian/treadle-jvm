@@ -12,6 +12,7 @@ import dev.everydaythings.treadle.value.NumberValue
 import dev.everydaythings.treadle.value.QuantityValue
 import dev.everydaythings.treadle.value.Role
 import dev.everydaythings.treadle.value.StringValue
+import dev.everydaythings.treadle.value.TaggedValue
 import dev.everydaythings.treadle.value.Thunk
 import dev.everydaythings.treadle.value.Value
 import dev.everydaythings.treadle.value.identitySet
@@ -31,7 +32,7 @@ private const val WORTH_KEEPING = 16L
 /** What may be kept: a scalar, which holds nothing still to be computed. */
 private val Value.isKept: Boolean
     get() = this is NumberValue || this is QuantityValue || this is StringValue || this is BooleanValue ||
-        this is NullValue || this is InstantValue || this is AxisKeyValue
+        this is NullValue || this is InstantValue || this is TaggedValue || this is AxisKeyValue
 
 private val Value.isScalarKey: Boolean get() = isKept && (this !is StringValue || value.length <= LONGEST_STRING_KEY)
 
@@ -227,6 +228,11 @@ internal class RunMemory(
             is BooleanValue -> "$role${if (argument.value) "t" else "f"};"
             is NullValue -> "${role}z;"
             is InstantValue -> "${role}i${argument.epochMillis};"
+            is TaggedValue -> if (argument.text.length <= LONGEST_STRING_KEY) {
+                "${role}c${argument.tag}.${argument.text.length}:${argument.text};"
+            } else {
+                null
+            }
             is AxisKeyValue -> argument.dimension?.let { "${role}u${argument.key.length}:${argument.key};" }
                 ?: "${role}k${argument.axis}.${argument.key.length}:${argument.key};"
             else -> null

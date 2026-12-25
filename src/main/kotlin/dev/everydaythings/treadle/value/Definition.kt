@@ -36,7 +36,9 @@ public class Definition internal constructor(
                 ?: Top(provenance = listOf(this), span = value.span, role = value.role, declares = value.declares)
         }
         is Top -> stamped { Top(provenance = listOf(this), span = value.span, role = value.role, declares = value.declares) }
-        else -> value
+        // Its reading is a value of its own, so an alias's reading is not its target's (SPEC §12.3).
+        is DisjunctionValue -> stamped { value.copy() }
+        else -> stamped { value.copiedAt(value.span) }
     }
 
     /** Whether its own shape is a value it would give, rather than a description that waits for data (SPEC §12.1). */

@@ -34,12 +34,15 @@ import dev.everydaythings.treadle.value.MeasureValue
 import dev.everydaythings.treadle.value.NullValue
 import dev.everydaythings.treadle.value.NumberValue
 import dev.everydaythings.treadle.value.PatternValue
+import dev.everydaythings.treadle.value.PrimitiveType
 import dev.everydaythings.treadle.value.QuantityValue
 import dev.everydaythings.treadle.value.RangeValue
 import dev.everydaythings.treadle.value.Role
 import dev.everydaythings.treadle.value.SequenceValue
 import dev.everydaythings.treadle.value.StringValue
 import dev.everydaythings.treadle.value.StructValue
+import dev.everydaythings.treadle.value.TagTypeValue
+import dev.everydaythings.treadle.value.TaggedValue
 import dev.everydaythings.treadle.value.Top
 import dev.everydaythings.treadle.value.TypeValue
 import dev.everydaythings.treadle.value.Value
@@ -51,8 +54,12 @@ import dev.everydaythings.treadle.value.unitText
 import java.util.IdentityHashMap
 
 /** Every definition by its path, one met in another a [SchemaType.Reference]; annotations past [most] values reflect as none (SPEC §12.3). */
-internal fun reflectDefinitions(definitions: Map<String, Definition>, most: Long): Map<String, SchemaDefinition> {
-    val reflector = Reflector(definitions.mapValues { it.value.value }, most)
+internal fun reflectDefinitions(
+    definitions: Map<String, Definition>,
+    most: Long,
+    read: Map<Value, Definition> = emptyMap(),
+): Map<String, SchemaDefinition> {
+    val reflector = Reflector(definitions.mapValues { it.value.value }, most, read = read)
     return definitions.mapValues { reflector.definition(it.value) }
 }
 
@@ -135,8 +142,8 @@ private fun holdsRefusal(value: Value, known: MutableMap<Value, Boolean> = Ident
 }
 
 /** [value]'s type, a definition of [definitions] where it is one by its path. */
-internal fun reflectType(value: Value, definitions: Map<String, Value>, most: Long): SchemaType =
-    Reflector(definitions, most).type(value, identitySet())
+internal fun reflectType(value: Value, definitions: Map<String, Value>, most: Long, read: Map<Value, Definition> = emptyMap()): SchemaType =
+    Reflector(definitions, most, read = read).type(value, identitySet())
 
 /** Every axis, in declaration order (SPEC §6.1, §6.4). */
 internal fun reflectAxes(declarations: Declarations): List<SchemaAxis> = declarations.axes.map { axis ->
@@ -170,8 +177,9 @@ internal fun reflectContracts(
     definitions: Map<String, Value>,
     readApart: Map<String, Value>,
     most: Long,
+    read: Map<Value, Definition> = emptyMap(),
 ): Map<String, SchemaType> {
-    val reflector = Reflector(definitions, most, readApart)
+    val reflector = Reflector(definitions, most, readApart, read)
     return contracts.mapValues { (_, shape) -> reflector.type(shape, identitySet()) }
 }
 
@@ -183,6 +191,8 @@ private class Reflector(
     private val most: Long,
     /** Each definition as the contracts read it, apart from the claims' reading, which a contract naming it holds (SPEC §10.3). */
     private val readApart: Map<String, Value> = emptyMap(),
+    /** Each definition's value a reference placed where it reads it, by identity, with the definition it read: its provenance (SPEC §4.5). */
+    private val read: Map<Value, Definition> = emptyMap(),
 ) {
     private val interned = InternedTypes()
 
@@ -208,17 +218,6 @@ private class Reflector(
         }
     }
 
-    /** The definitions that are disjunctions, by their first arm's value, the longest first. */
-    private val unions: Map<Value, List<DisjunctionValue>> by lazy {
-        IdentityHashMap<Value, MutableList<DisjunctionValue>>().apply {
-            for (union in names.keys.filterIsInstance<DisjunctionValue>()) {
-                val first = union.arms.firstOrNull() ?: continue
-                getOrPut(first.thunk.force()) { mutableListOf() }.add(union)
-            }
-            values.forEach { unions -> unions.sortByDescending { it.arms.size } }
-        }
-    }
-
     /** The definitions a struct is being compared with, which a struct written against one met inside that comparison is taken as. */
     private val comparing = hashSetOf<String>()
 
@@ -234,12 +233,15 @@ private class Reflector(
     /** The definition [value] is, where it is one, with what it says beside it; a struct by its provenance and its shape, not by equality. */
     private fun referenceTo(value: Value): SchemaType? {
         if (value is Top) return (definitionOfUnderscore(value) ?: names[value])?.let(::reference)
-        if (value !is StructValue) return names[value]?.let(::reference)
+        if (value !is StructValue) return (readAs(value) ?: names[value])?.let(::reference)
         val path = value.provenance.singleOrNull()?.path ?: return null
         val definition = readingOf(value, path) ?: return null
         val reference = reference(path)
         return described(value, definition)?.let { interned.of(SchemaType.All(listOf(reference, it))) } ?: reference
     }
+
+    /** The path of the definition a reference read [value] as, placed where it reads it: its provenance, where another fragment met it (SPEC §4.5). */
+    private fun readAs(value: Value): String? = read[value]?.path?.takeIf { it in definitions || it in readApart }
 
     /** The reading of the definition at [path] that [value] is: by its very fields, else by its shape (SPEC §12.3). */
     private fun readingOf(value: StructValue, path: String): StructValue? {
@@ -280,14 +282,17 @@ private class Reflector(
         return if (same) emptyMap() else annotationData(*sources)
     }
 
-    /** The longest definition that is a disjunction whose arms [value] holds from [index] on, in its order and with its defaults (SPEC §12.3). */
-    private fun heldAt(value: DisjunctionValue, index: Int): DisjunctionValue? =
-        unions[value.arms[index].thunk.force()]?.firstOrNull { union ->
-            union !== value && union.arms.withIndex().all { (offset, arm) ->
-                val held = value.arms.getOrNull(index + offset)
-                held != null && held.thunk.force() === arm.thunk.force() && held.isDefault == arm.isDefault
-            }
+    /** The definition [value] was written with from [index] on, a disjunction whose arms it holds there, in its order and with its
+     * defaults: how many arms, and its path (SPEC §12.3). */
+    private fun heldAt(value: DisjunctionValue, index: Int): Pair<Int, String>? {
+        val union = value.arms[index].via ?: return null
+        val path = readAs(union) ?: names[union] ?: return null
+        val holds = union.arms.withIndex().all { (offset, arm) ->
+            val held = value.arms.getOrNull(index + offset)
+            held != null && held.via === union && held.thunk.force() === arm.thunk.force() && held.isDefault == arm.isDefault
         }
+        return if (holds) union.arms.size to path else null
+    }
 
     /** A disjunction's arms, each run of them that is a definition's arms as that definition; an ambiguous default is none (SPEC §3.4, §12.3). */
     private fun union(value: DisjunctionValue, seen: MutableSet<Value>): SchemaType {
@@ -297,9 +302,9 @@ private class Reflector(
         var index = 0
         while (index < value.arms.size) {
             val held = heldAt(value, index)
-            val length = held?.arms?.size ?: 1
+            val length = held?.first ?: 1
             if (oneDefault && value.arms.subList(index, index + length).any { it.isDefault }) defaultIndex = arms.size
-            arms += if (held != null) reference(names.getValue(held)) else type(value.arms[index].thunk.force(), seen)
+            arms += if (held != null) reference(held.second) else type(value.arms[index].thunk.force(), seen)
             index += length
         }
         return SchemaType.Union(arms, defaultIndex)
@@ -419,7 +424,8 @@ private class Reflector(
                 // A shape's field with no value yet is what it is kept to (SPEC §3.5).
                 is Top -> SchemaType.AnyValue
                 is Awaiting -> value.constraint?.let { type(it, seen) } ?: SchemaType.AnyValue
-                is TypeValue -> SchemaType.Scalar(value.type)
+                is TypeValue -> if (value.type == PrimitiveType.FUNCTION) SchemaType.Function else SchemaType.Scalar(value.type)
+                is TagTypeValue -> SchemaType.Tag(value.tag)
                 is RangeValue -> if (listOfNotNull(value.low, value.high).all { it is NumberValue }) {
                     SchemaType.Range((value.low as NumberValue?)?.exportNumber(), (value.high as NumberValue?)?.exportNumber())
                 } else {
@@ -439,6 +445,7 @@ private class Reflector(
                 is BooleanValue -> SchemaType.Literal(value.value)
                 is NullValue -> SchemaType.Literal(null)
                 is InstantValue -> SchemaType.Literal(value.epochMillis)
+                is TaggedValue -> SchemaType.Literal(value.text)
                 is QuantityValue -> SchemaType.Quantity(value.number.exportNumber(), value.unit)
                 is StructValue -> SchemaType.Struct(shapeOf(value, seen, annotated))
                 is SequenceValue -> SchemaType.Sequence(shapeOf(value, seen, annotated))
@@ -450,7 +457,7 @@ private class Reflector(
                     if (items.any { it == error } || tail == error) error else SchemaType.ListOf(items, tail)
                 }
                 is FormulaValue -> SchemaType.Formula
-                is FunctionValue -> SchemaType.Unknown(UnknownNote.FUNCTION)
+                is FunctionValue -> SchemaType.Function
                 is Bottom -> SchemaType.Unknown(UnknownNote.ERROR)
             }
         } finally {

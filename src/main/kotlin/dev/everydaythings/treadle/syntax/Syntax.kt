@@ -33,6 +33,42 @@ internal fun containerEntries(expression: Expr): List<List<Entry>> = meetOperand
     }
 }
 
+/** A field's name in its namespace, where a name writes it: `#d`, `@a` and `a` are three. */
+private val Field.writtenName: String? get() = (key as? NameKey)?.let {
+    (
+        if (it.isDefinition) {
+            "#"
+        } else if (isAnnotation) {
+            "@"
+        } else {
+            ""
+        }
+        ) +
+        it.name
+}
+
+/** Whether [entries] may write one name twice: they write one so, or a computed key or a generator writes a name only binding knows (SPEC
+ * §2.2). */
+internal fun mayWriteANameTwice(entries: List<Entry>): Boolean {
+    val named = hashSetOf<String>()
+    for (entry in entries) {
+        if (entry is GeneratorEntry || entry is Field && entry.key is ComputedKey) return true
+        val name = (entry as? Field)?.writtenName ?: continue
+        if (!named.add(name)) return true
+    }
+    return false
+}
+
+/** The entries of a literal that bind: every well-formed one, and of a name none writes well-formed, its first malformed one (SPEC §2.2,
+ * §12.2). */
+internal fun bindingEntries(entries: List<Entry>): List<Entry> {
+    val named = entries.mapNotNullTo(hashSetOf()) { entry -> (entry as? Field)?.takeUnless { it.isMalformed }?.writtenName }
+    return entries.filter { entry ->
+        val name = (entry as? Field)?.takeIf { it.isMalformed }?.writtenName ?: return@filter true
+        named.add(name)
+    }
+}
+
 /** The values [expression]'s struct literals write for the field [key], through a chain of `&`. */
 internal fun fieldValuesAt(expression: Expr, key: String): List<Expr> = meetOperands(expression).flatMap { operand ->
     (operand as? StructLiteral)?.entries.orEmpty().filterIsInstance<Field>().filter {

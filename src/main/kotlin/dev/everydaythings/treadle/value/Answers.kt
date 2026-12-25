@@ -53,6 +53,59 @@ internal val SequenceValue.orderRefusal: TreadleError?
 /** Whether [this] is what a claim leaves missing: no answer, nor a ⊥ that says why; undecided while its answer is asked (SPEC §3.5). */
 internal val Value.leftMissing: Boolean get() = !alreadySaid && Walk.here().asked?.isJudging(this) != true && !answers
 
+/** Whether every claim [value] holds, as far as it is read, answers each field it demands: none still to read, nor one a conditional
+ * requirement or a generator may yet demand (SPEC §4.3). */
+internal fun answersAsBuilt(value: Value): Boolean {
+    val seen = identitySet<Value>()
+    val toVisit = arrayListOf(value)
+    while (toVisit.isNotEmpty()) {
+        val next = toVisit.removeLast()
+        if (next.role != Role.CLAIM || !seen.add(next)) continue
+        when (next) {
+            is ListValue -> for (item in next.itemThunks) {
+                if (!item.isForced) return false
+                toVisit += item.force()
+            }
+            is KeyedValue -> {
+                if (settlingOf(next.fields)?.unrun.orEmpty().isNotEmpty() ||
+                    (next as? StructValue)?.conditionals?.isNotEmpty() == true
+                ) {
+                    return false
+                }
+                for (field in next.fields.values) {
+                    if (!field.thunk.isForced) return false
+                    val held = field.thunk.force()
+                    if (field.isRequired && !held.answers && !held.alreadySaid) return false
+                    toVisit += held
+                }
+            }
+            else -> Unit
+        }
+    }
+    return true
+}
+
+/** A claim's data: what it writes, the definitions it holds, and what its shapes give it, each field as [read] reads it (SPEC §3.4). */
+internal fun dataOf(value: Value, read: (String, Binding) -> Value): Value = when {
+    value.role == Role.VOCABULARY -> value.heldByClaim()
+    value is KeyedValue -> {
+        val fields = LinkedHashMap<String, Binding>()
+        for ((key, field) in value.fields) {
+            if (field.refusal != null) continue
+            val held = read(key, field)
+            if (held.answers || held.alreadySaid) fields[key] = Binding(Thunk.lazy { dataOf(held, read) })
+        }
+        if (value is StructValue) StructValue(fields, definitions = value.definitions) else SequenceValue(fields)
+    }
+    value is ListValue -> value.copy(
+        itemThunks = value.itemThunks.map { item ->
+            Thunk.lazy { dataOf(item.force(), read) }
+        },
+        tailThunk = null,
+    )
+    else -> value
+}
+
 /** What reading the disjunction says where that is ⊥: a ⊥ an arm holds, said where it was, or two marks, no default (SPEC §3.4, §12.2). */
 internal val DisjunctionValue.readFault: TreadleError?
     get() = heldFault ?: ambiguity

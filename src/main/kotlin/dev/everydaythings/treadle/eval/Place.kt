@@ -10,6 +10,7 @@ import dev.everydaythings.treadle.pathJoin
 import dev.everydaythings.treadle.syntax.Entry
 import dev.everydaythings.treadle.syntax.Field
 import dev.everydaythings.treadle.syntax.Invalid
+import dev.everydaythings.treadle.syntax.bindingEntries
 import dev.everydaythings.treadle.syntax.containerEntries
 import dev.everydaythings.treadle.value.Binding
 import dev.everydaythings.treadle.value.Bottom
@@ -136,21 +137,20 @@ private abstract class InContainer(private val container: Place) : Place {
 
 /** What every fragment writes in one container, as the source has it: a malformed entry's name outlives its ⊥ (SPEC §12.2). */
 internal class WrittenContainer(entries: List<List<Entry>>) {
-    /** Each literal's plain fields, a duplicate left out: it binds nothing, and nothing reads it (SPEC §2.2). */
-    private val written: List<Pair<String, Field>> = entries.flatMap { literal ->
-        val seen = hashMapOf<String, Boolean>()
-        literal.filterIsInstance<Field>().mapNotNull { field -> field.plainName?.let { it to field } }.filter { (name, field) ->
-            val repeat = seen.putOnce(name, field.isMalformed, seen[name], field.isMalformed)
-            repeat != Repeat.DUPLICATE && repeat != Repeat.DROPPED
-        }
+    /** Each literal's plain fields that bind (SPEC §2.2, §12.2). */
+    private val literals: List<List<Pair<String, Field>>> = entries.map { literal ->
+        bindingEntries(literal).filterIsInstance<Field>().mapNotNull { field -> field.plainName?.let { it to field } }
     }
     private val entriesByField: Map<String, List<List<Entry>>> by lazy {
         val byField = hashMapOf<String, MutableList<List<Entry>>>()
-        for ((name, field) in written) {
-            // An edit replaces what was written before it, a malformed entry's names too (SPEC §9, §12.2).
-            if (field.isEdit) byField.remove(name)
-            val containers = containerEntries(field.value)
-            if (containers.isNotEmpty()) byField.getOrPut(name) { arrayListOf() } += containers
+        for (literal in literals) {
+            // An edit replaces what other literals wrote before it, a malformed entry's names too, and nothing its own writes (SPEC §2.2, §9,
+            // §12.2).
+            for ((name, field) in literal) if (field.isEdit) byField.remove(name)
+            for ((name, field) in literal) {
+                val containers = containerEntries(field.value)
+                if (containers.isNotEmpty()) byField.getOrPut(name) { arrayListOf() } += containers
+            }
         }
         byField
     }
@@ -158,7 +158,7 @@ internal class WrittenContainer(entries: List<List<Entry>>) {
 
     /** What its malformed entries write: ⊥, said nowhere again. */
     val malformed: Map<String, Thunk> by lazy {
-        written.filter { (_, field) -> field.isMalformed }
+        literals.flatten().filter { (_, field) -> field.isMalformed }
             .associate { (name, field) -> name to Thunk.of(Bottom((field.value as Invalid).error)) }
     }
 
