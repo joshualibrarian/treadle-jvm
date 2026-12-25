@@ -17,11 +17,12 @@ internal val Value.answers: Boolean
         is ConstraintValue -> false
         is KeyedValue -> role == Role.CLAIM || answering(this) {
             if (fields.isEmpty()) return@answering isWrittenEmpty
+            val armed = armedFields
             var present = isWrittenEmpty
-            for ((_, field) in fields) {
+            for ((key, field) in fields) {
                 val value = field.thunk.force()
                 val answered = value.answers || value.alreadySaid
-                if (field.isRequired && !answered) return@answering false
+                if ((field.isRequired || key in armed) && !answered) return@answering false
                 if (answered) present = true
             }
             present
@@ -33,6 +34,19 @@ internal val Value.answers: Boolean
             defaults.size == 1 && defaults[0].thunk.force().answers
         }
     }
+
+/** The conditional requirements this struct arms: each that holds in its declared fields, whose field holds an answer (SPEC §4.3). */
+internal fun StructValue.armedConditionals(): List<ConditionalRequirement> {
+    if (conditionals.isEmpty()) return emptyList()
+    val declared = declaredIn(fields)
+    return conditionals.filter { it.holdsIn(declared) && fields[it.whenPresent]?.thunk?.force()?.answers == true }
+}
+
+/** The fields the conditional requirements this container arms require, beside those it requires itself (SPEC §4.3). */
+internal val KeyedValue.armedFields: Set<String>
+    get() = (this as? StructValue)?.armedConditionals()?.flatMapTo(hashSetOf()) { requirement ->
+        (requirement.shape as? StructValue)?.fields?.filterValues { it.isRequired && !it.isWrittenOnlyByMalformedEntries }?.keys.orEmpty()
+    }.orEmpty()
 
 /** ⊥ by its own error: ⊥, a disjunction reading makes ⊥ (SPEC §3.4) or a sequence its order does; what meets or reads it says no more. */
 internal val Value.alreadySaid: Boolean

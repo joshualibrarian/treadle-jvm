@@ -45,6 +45,7 @@ import dev.everydaythings.treadle.value.Value
 import dev.everydaythings.treadle.value.ValueWalk
 import dev.everydaythings.treadle.value.alreadySaid
 import dev.everydaythings.treadle.value.answers
+import dev.everydaythings.treadle.value.armedConditionals
 import dev.everydaythings.treadle.value.chosen
 import dev.everydaythings.treadle.value.containsItself
 import dev.everydaythings.treadle.value.dataOf
@@ -478,11 +479,9 @@ internal class Sweep private constructor(
         // A requirement that names an undeclared field is the shape's error, which checkShapes says.
         if (container.conditionals.isEmpty()) return emptyMap()
         val fields = container.fields
-        val declared = declaredIn(fields)
         val started = meet.context.copy(site = null)
         val armedBy = hashMapOf<String, ArmedDemand>()
-        for (requirement in container.conditionals) {
-            if (!requirement.holdsIn(declared) || fields[requirement.whenPresent]?.thunk?.force()?.answers != true) continue
+        for (requirement in container.armedConditionals()) {
             // What a requirement says as it arms is said of the container it arms in (SPEC §4.3, §12.2).
             val shape = Thunk.buildingAt(path) { requirement.shapeIn(liveView(ofClaim = true) { fields }) } as? StructValue ?: continue
             for ((key, supplied) in shape.fields) {

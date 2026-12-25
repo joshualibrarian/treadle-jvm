@@ -37,6 +37,7 @@ import dev.everydaythings.treadle.value.TypeValue
 import dev.everydaythings.treadle.value.Value
 import dev.everydaythings.treadle.value.alreadySaid
 import dev.everydaythings.treadle.value.answers
+import dev.everydaythings.treadle.value.armedFields
 import dev.everydaythings.treadle.value.canonicalText
 import dev.everydaythings.treadle.value.chosen
 import dev.everydaythings.treadle.value.givesItself
@@ -349,6 +350,7 @@ private class ExportWalk(
         private var leftOut = false
         private var annotating: Iterator<Map.Entry<String, Binding>>? = null
         private var empty = false
+        private val armed by lazy { container.armedFields }
 
         override fun next(): Next? {
             annotating?.let { return nextAnnotation(it) }
@@ -356,7 +358,7 @@ private class ExportWalk(
                 if (!readsUnread && !field.thunk.isForced) continue
                 val fixedHere = container.role == Role.VOCABULARY || reached.fixed
                 // A field a shape leaves ⊥ or unanswered leaves out the container it fixes, which is no datum (SPEC §12.1).
-                if (fixedHere && field.isRequired && field.thunk.force().let { it.alreadySaid || !it.answers }) {
+                if (fixedHere && (field.isRequired || name in armed) && field.thunk.force().let { it.alreadySaid || !it.answers }) {
                     empty = true
                     return null
                 }
