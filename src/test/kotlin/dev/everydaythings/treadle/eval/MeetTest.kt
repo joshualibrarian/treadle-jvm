@@ -636,7 +636,7 @@ class MeetTest {
     @Test
     fun `a disjunction of shapes a claim names is the claim's, held to its demands and decided by its default`() {
         val named = loadOne("#i: { k: #int, j: \"x\" } | { k: #int, j: \"y\" }\nb: #i\n#e: *{} | { a: 1 }\nz: #e")
-        assertEquals(listOf(ErrorCode.NO_DISJUNCT), named.codes())
+        assertEquals(listOf(ErrorCode.UNDECIDED), named.codes())
         assertEquals(mapOf("z" to emptyMap<String, Any?>()), named.toHost())
     }
 }

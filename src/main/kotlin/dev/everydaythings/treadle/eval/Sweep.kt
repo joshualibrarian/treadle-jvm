@@ -14,6 +14,7 @@ import dev.everydaythings.treadle.lattice.Meet
 import dev.everydaythings.treadle.lattice.Refutation
 import dev.everydaythings.treadle.lattice.armsText
 import dev.everydaythings.treadle.lattice.firstWritten
+import dev.everydaythings.treadle.lattice.lackingBeyondShared
 import dev.everydaythings.treadle.lattice.reasons
 import dev.everydaythings.treadle.lattice.withDefaultsDecided
 import dev.everydaythings.treadle.lattice.withFields
@@ -124,7 +125,7 @@ internal class Sweep private constructor(
     private val held: Errors,
     /** Each disjunction settled, by what it settled on, shared with the sweep that judges an arm's demands. */
     private val settledDisjunctions: MutableMap<Value, Value>,
-    /** The path of the disjunction whose arm this sweep judges, which [firstMissing] is said below. */
+    /** The path of the disjunction whose arm this sweep judges, which [saidMissing] are said below. */
     private val below: String = "",
     /** A host's meet's: what has no place, as a value the host built, is said at none (SPEC §12.6). */
     private val forHost: Boolean = false,
@@ -141,8 +142,8 @@ internal class Sweep private constructor(
     /** The claims on containment rings, each ⊥ by its ring (SPEC §3.2). */
     private val containment = Containment { true }
 
-    /** The path, below [below], of the first field this sweep said missing. */
-    private var firstMissing: String? = null
+    /** The paths, below [below], of the fields this sweep said missing, in the order it said them. */
+    private val saidMissing = linkedSetOf<String>()
 
     /** Each value whose demands were judged, by any of this sweep's calls. */
     private val demandsWalk = ValueWalk(budget)
@@ -180,6 +181,10 @@ internal class Sweep private constructor(
                         missing,
                         writtenAt,
                     )
+                }
+                // A choice whose arms all lack a field is judged as the arm its default decides (SPEC §3.4, §4.3).
+                is DisjunctionValue -> if (value.lacking) {
+                    value.defaults.singleOrNull()?.let { checkRequired(it.thunk.force(), path, missing, writtenAt) }
                 }
                 else -> Unit
             }
@@ -242,12 +247,22 @@ internal class Sweep private constructor(
         return fields?.let(value::withFields) ?: value
     }
 
-    /** [disjunction] with each arm dropped that leaves a demand unanswered, ⊥ where a claim's is left undecided (SPEC §3.4, §4.3). */
+    /** [disjunction] with each arm dropped that leaves a demand unanswered which another arm does not, ⊥ where a claim's is left
+     *  undecided (SPEC §3.4, §4.3). */
     private fun narrowed(disjunction: DisjunctionValue, path: String, span: Span): Value {
         val faults = arrayOfNulls<Refutation>(disjunction.arms.size)
         var failsAtRun = false
-        val kept = disjunction.arms.filterIndexed { index, arm ->
-            val value = arm.thunk.force()
+        val values = disjunction.arms.map { it.thunk.force() }
+        val judged = values.map { value ->
+            if (value !is KeyedValue || value.role != Role.CLAIM) return@map Judged(emptyList(), emptyList())
+            val armErrors = Errors()
+            val armSweep = childSweep(armErrors, below = path)
+            armSweep.checkRequired(value, path, emptySet(), null)
+            Judged(armSweep.saidMissing.toList(), armErrors.all)
+        }
+        val beyond = lackingBeyondShared(judged.map { it.missing })
+        val kept = disjunction.arms.filterIndexed { index, _ ->
+            val value = values[index]
             // At a run, an arm a formula it holds makes ⊥ drops (SPEC §3.4, §10.4).
             formulas?.let { run -> formulaIn(value) { run.evaluateAtRun(it) is Bottom } }?.let { failing ->
                 failsAtRun = true
@@ -255,11 +270,8 @@ internal class Sweep private constructor(
                 return@filterIndexed false
             }
             if (value !is KeyedValue || value.role != Role.CLAIM) return@filterIndexed true
-            val armErrors = Errors()
-            val armSweep = childSweep(armErrors, below = path)
-            armSweep.checkRequired(value, path, emptySet(), null)
-            faults[index] = armSweep.firstMissing?.let { missing -> Refutation(missing, refused = false) }
-            armErrors.all.isEmpty()
+            faults[index] = (beyond[index] ?: judged[index].missing.firstOrNull())?.let { Refutation(it, refused = false) }
+            beyond[index] == null && judged[index].errors.all { it.code == ErrorCode.MISSING_REQUIRED }
         }
         val why = if (failsAtRun) "holds what this run answers" else "has a value for every field it requires"
         val narrowed = when {
@@ -279,8 +291,13 @@ internal class Sweep private constructor(
                 )
             }
         }
-        return decided(narrowed, path, span)
+        val settled = decided(narrowed, path, span)
+        val lacks = kept.firstOrNull()?.let { first -> judged[disjunction.arms.indexOfFirst { it === first }].missing }.orEmpty()
+        return if (settled is DisjunctionValue && lacks.isNotEmpty()) settled.copy(lacking = true) else settled
     }
+
+    /** What judging an arm's demands found: the paths below the disjunction it leaves unanswered, and every error it said. */
+    private class Judged(val missing: List<String>, val errors: List<TreadleError>)
 
     /** [value] decided: arms agreeing on data as the first, ⊥ where they differ and no default; at load a formula where an arm holds
      *  one, which a run decides (SPEC §3.4, §10.4). */
@@ -437,7 +454,7 @@ internal class Sweep private constructor(
                 val where = if (field.lastEdit != null) field.span else containerSaidAt ?: writtenAt ?: field.span
                 // A demand the shape makes itself, not one a conditional requirement adds, is the shape's field's.
                 val armedDemand = armedBy[key]?.takeUnless { field.isRequired }
-                if (firstMissing == null) firstMissing = pathJoin(path, key).removePrefix(below).removePrefix(".")
+                saidMissing += pathJoin(path, key).removePrefix(below).removePrefix(".")
                 val capture = (value as? Awaiting)?.names?.firstNotNullOfOrNull { capturedBy(it, fields[it]) }
                 val demand = listOfNotNull(TreadleError.Related("the demand", armedDemand?.span ?: field.demandAt), capture?.declaration)
                 val error = TreadleError(ErrorCode.MISSING_REQUIRED, unanswered(field, value, armedDemand, capture), where, demand)

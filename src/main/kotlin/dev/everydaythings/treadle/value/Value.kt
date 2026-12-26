@@ -762,6 +762,8 @@ public class DisjunctionValue internal constructor(
     internal val ambiguity: TreadleError? = null,
     /** Where an error notes its arms where they are written nowhere: where those it was narrowed or composed from are (SPEC §12.2). */
     internal val madeAt: Span? = null,
+    /** Whether its arms, settled, all leave a field unanswered, which its demands are judged by its default (SPEC §3.4, §4.3). */
+    internal val lacking: Boolean = false,
 ) : Value {
     /** A ⊥ an arm holds, said where it was: reading the disjunction is ⊥, saying nothing more, as a malformed arm does (SPEC §12.2). */
     internal val heldFault: TreadleError? by lazy { faultHeldIn(arms) }
@@ -775,7 +777,8 @@ public class DisjunctionValue internal constructor(
         role: Role = this.role,
         ambiguity: TreadleError? = this.ambiguity,
         madeAt: Span? = this.madeAt,
-    ): DisjunctionValue = DisjunctionValue(arms, span, role, ambiguity, madeAt)
+        lacking: Boolean = this.lacking,
+    ): DisjunctionValue = DisjunctionValue(arms, span, role, ambiguity, madeAt, lacking)
 
     override fun equals(other: Any?): Boolean = this === other ||
         other is DisjunctionValue && arms == other.arms && span == other.span && role == other.role && ambiguity == other.ambiguity

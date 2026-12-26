@@ -9,7 +9,7 @@ treadle is four repositories:
 - [treadle-jvm](https://github.com/joshualibrarian/treadle-jvm): the Kotlin implementation for the JVM, on Maven Central as `dev.everydaythings:treadle`.
 - [heddle](https://github.com/joshualibrarian/heddle): the plugin for IntelliJ-based IDEs, listed in the IDE as **Treadle**.
 
-The language itself — what it is for, how a document is written, what one means — lives in the treadle repository: its README introduces it, its TUTORIAL.md teaches it, and its SPEC.md specifies it. A § below is a section of that specification. treadle-jvm is versioned with the language to the minor: treadle-jvm 0.12 implements treadle 0.12, and for every case in that version's conformance suite gives the value and the errors the case expects, as treadle-js does. Its patch number is its own.
+The language itself — what it is for, how a document is written, what one means — lives in the treadle repository: its README introduces it, its TUTORIAL.md teaches it, and its SPEC.md specifies it. A § below is a section of that specification. treadle-jvm is versioned with the language to the minor: treadle-jvm 0.13 implements treadle 0.13, and for every case in that version's conformance suite gives the value and the errors the case expects, as treadle-js does. Its patch number is its own.
 
 treadle-jvm is a library, with no command line. To check or export a document from a shell, use the `treadle` command that comes with treadle-js (`npm install --global treadle-js`).
 
@@ -18,7 +18,7 @@ treadle-jvm is a library, with no command line. To check or export a document fr
 treadle-jvm is on Maven Central, as `dev.everydaythings:treadle`:
 
 ```kotlin
-dependencies { implementation("dev.everydaythings:treadle:0.12.0") }
+dependencies { implementation("dev.everydaythings:treadle:0.13.0") }
 ```
 
 Here is a document, `kitchen.treadle`: a shape for a recipe, and a recipe written against it.

@@ -50,8 +50,12 @@ internal class Taking(private val meet: Meet) {
     }
 
     /** Whether [arm] leaves a demand unanswered: a field it requires holds no value (SPEC §4.3). */
-    private fun lacksAnswer(arm: Value): Boolean =
-        arm is KeyedValue && arm.fields.values.any { field -> field.isRequired && meet.readToCompare(field.thunk)?.answers == false }
+    private fun lacksAnswer(arm: Value): Boolean = lackingIn(arm).isNotEmpty()
+
+    /** The fields [arm] requires that hold no value (SPEC §4.3). */
+    private fun lackingIn(arm: Value): List<String> = (arm as? KeyedValue)?.fields.orEmpty().mapNotNull { (key, field) ->
+        key.takeIf { field.isRequired && meet.readToCompare(field.thunk)?.answers == false }
+    }
 
     /** Whether [data] are one datum, so nothing is left to choose (SPEC §3.4). */
     fun agree(data: List<Value>): Boolean =
@@ -124,7 +128,7 @@ internal class Taking(private val meet: Meet) {
         private fun ofArms(disjunction: DisjunctionValue, level: Int): Value {
             if (holdsBottom(disjunction.arms)) return disjunction
             val own = arrayListOf<DisjunctionValue.Arm>()
-            val answering = arrayListOf<Value>()
+            val judged = arrayListOf<Value>()
             var givesData = false
             for (arm in disjunction.arms) {
                 val value = arm.thunk.force()
@@ -136,15 +140,26 @@ internal class Taking(private val meet: Meet) {
                 outermost = minOf(outer, outermost)
                 if (comesBack) continue
                 own += arm
-                if (held.given && !givesItself(held)) answering += held
+                if (!givesItself(held)) judged += held
                 givesData = givesData || (held.heldByClaim() as? KeyedValue)?.fields?.isNotEmpty() == true
             }
+            // An arm that leaves only what every arm leaves unanswered takes as one that answers does (SPEC §3.4).
+            val lacks = judged.map { if (it.given) emptyList() else lackingIn(it) }
+            val beyond = lackingBeyondShared(lacks)
+            val answering = judged.filterIndexed { index, held -> held.given || lacks[index].isNotEmpty() && beyond[index] == null }
             if (answering.isNotEmpty() && agree(answering.map { it.heldByClaim() })) return answering[0]
             if (answering.isEmpty() && !givesData) return disjunction
             leftOpen++
             return judged(meet.meet(disjunction.copy(arms = own), StructValue(emptyMap(), role = Role.CLAIM)))
         }
     }
+}
+
+/** For each arm, the first demand it leaves unanswered that another arm does not: a demand every arm leaves unanswered chooses none
+ *  of them (SPEC §3.4). */
+internal fun lackingBeyondShared(unanswered: List<List<String>>): List<String?> {
+    val shared = unanswered.firstOrNull().orEmpty().filter { at -> unanswered.all { at in it } }
+    return unanswered.map { lacks -> lacks.firstOrNull { it !in shared } }
 }
 
 /** [this] with [fields] in place of its own. */
