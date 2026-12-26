@@ -876,6 +876,8 @@ public class FunctionValue internal constructor(
     override val role: Role = Role.CLAIM,
     /** How the host answers it, where the host handed it over (SPEC §10.2). */
     internal val host: Hosted? = null,
+    /** Each declaration a contract's parts write of it, every one holding each answer; empty where it is the one (SPEC §10.3). */
+    internal val declarations: List<FunctionValue> = emptyList(),
 ) : Value {
     /** Whether a call may pass [count] arguments: one for each parameter, or any to a host's function no contract declares (SPEC §10.3). */
     internal fun takes(count: Int): Boolean = parameters.size == count || host != null && host.contract == null
@@ -886,13 +888,23 @@ public class FunctionValue internal constructor(
         span: Span = this.span,
         role: Role = this.role,
         host: Hosted? = this.host,
-    ): FunctionValue = FunctionValue(parameters, name, body, scope, span, role, host)
+        declarations: List<FunctionValue> = this.declarations,
+    ): FunctionValue = FunctionValue(parameters, name, body, scope, span, role, host, declarations)
+
+    /** Each declaration a contract writes of it, every one holding each answer (SPEC §10.3). */
+    internal val everyDeclaration: List<FunctionValue> get() = declarations.ifEmpty { listOf(this) }
+
+    /** Whether a contract declares it: its body is the shape of each answer the host gives (SPEC §10.3). */
+    internal val declaredByContract: Boolean get() = host == null && scope.readByContract()
+
+    /** One declaration, closing over one container, however it is reached (SPEC §7.1). */
+    internal fun isDeclaration(other: FunctionValue): Boolean = body === other.body && scope.bindsAsOne(other.scope)
 
     override fun equals(other: Any?): Boolean =
         this === other || other is FunctionValue && parameters == other.parameters && name == other.name && body == other.body &&
-            scope == other.scope && span == other.span && role == other.role && host == other.host
+            scope == other.scope && span == other.span && role == other.role && host == other.host && declarations == other.declarations
 
-    override fun hashCode(): Int = hashOf(parameters, name, body, scope, span, role, host)
+    override fun hashCode(): Int = hashOf(parameters, name, body, scope, span, role, host, declarations)
 
     override fun toString(): String = (name ?: "") + parameters.joinToString(", ", "(", ")")
 }

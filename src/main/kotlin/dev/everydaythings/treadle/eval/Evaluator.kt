@@ -149,7 +149,7 @@ internal class Evaluator(val world: World, val load: Moment) {
     val hostFunctions = HostFunctions(
         moment = { moment },
         readFormula = { formula, span, written -> formulas.read(formula, span, FormulaRead.Via(written)) },
-        applied = { function, arguments, written, span -> applied(function, arguments, written, span, function.role) },
+        answerShape = { function, arguments, written, span -> answerShape(function, arguments, written, span, function.role) },
     )
 
     /** Each claim no field holds that a read judged, once however often it is read. */
@@ -752,10 +752,14 @@ internal class Evaluator(val world: World, val load: Moment) {
 
     /** The shape the contract's [function] holds an answer to [call] with [arguments] to: its body, read with them (SPEC §10.3). */
     private fun answerHeldTo(function: FunctionValue, arguments: List<Value>, call: Call): Value? = try {
-        applied(function, arguments, call.arguments, call.span, Role.VOCABULARY)
+        answerShape(function, arguments, call.arguments, call.span, Role.VOCABULARY)
     } catch (_: WaitsForRun) {
         null
     }
+
+    /** The shape a contract's [function] gives an answer to [arguments]: each declaration's body read with them, met (SPEC §10.3). */
+    private fun answerShape(function: FunctionValue, arguments: List<Value>, written: List<Expr?>, span: Span, role: Role): Value =
+        function.everyDeclaration.map { applied(it, arguments, written, span, role) }.reduce { shape, next -> meet.meet(shape, next) }
 
     /** A call that waits for a run, judged at load as any call by its contract, count and arguments; null where it waits (SPEC §10.4). */
     private fun refusedAtLoad(call: Call, scope: Scope, role: Role): Value? {

@@ -21,7 +21,7 @@ internal class HostFunctions(
     /** A formula an argument holds, read as any is: at load the call waits for the run (SPEC §10.4). */
     private val readFormula: (FormulaValue, Span, String) -> Value,
     /** A contract's function given arguments, each as the document writes it if it does: the shape each answer is held to (SPEC §10.3). */
-    private val applied: (FunctionValue, List<Value>, List<Expr?>, Span) -> Value,
+    private val answerShape: (FunctionValue, List<Value>, List<Expr?>, Span) -> Value,
 ) {
     /** What the host answers [function] for [arguments], each as [written] writes it, at [span]: one per arguments in a load or a run. */
     fun answer(function: FunctionValue, hosted: Hosted, arguments: List<Value>, written: List<Expr?>, span: Span): Value {
@@ -50,6 +50,6 @@ internal class HostFunctions(
         }
         // One answer, held to the contract each oracle reads it by, on each read (SPEC §10.3).
         val contract = hosted.contract ?: return answer
-        return if (answer is Bottom) answer else contract.check(answer, applied(contract.function, arguments, written, span))
+        return if (answer is Bottom) answer else contract.check(answer, answerShape(contract.function, arguments, written, span))
     }
 }

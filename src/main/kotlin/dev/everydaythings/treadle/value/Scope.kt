@@ -5,7 +5,13 @@ import dev.everydaythings.treadle.syntax.PREDECLARED_CONSTANTS
 
 /** Names a scope's reader may not read, and every oracle where [oracles], [why] said after "is not in scope"; a read notes [readBy], its
  * contract (SPEC §6.2, §10.3). */
-internal class Unreadable(val names: Set<String>, val why: String, val readBy: Span? = null, val oracles: Boolean = false)
+internal class Unreadable(
+    val names: Set<String>,
+    val why: String,
+    val readBy: Span? = null,
+    val oracles: Boolean = false,
+    val contract: Boolean = false,
+)
 
 /** A lexical scope, values and `#` definitions in separate namespaces so a field can sit beside its shape. */
 internal class Scope(
@@ -68,6 +74,9 @@ internal class Scope(
     fun unreadable(name: String): Unreadable? =
         if (unreadable != null) unreadable.takeIf { name in unreadable.names } else parent?.unreadable(name)
 
+    /** Whether a contract reads here (SPEC §10.3). */
+    fun readByContract(): Boolean = if (unreadable != null) unreadable.contract else parent?.readByContract() == true
+
     /** Why no oracle may be read here; null where one may. */
     fun oraclesUnreadable(): Unreadable? = if (unreadable != null) unreadable.takeIf { it.oracles } else parent?.oraclesUnreadable()
 
@@ -103,7 +112,7 @@ internal class Scope(
 
         /** The contracts' scope: [definitions], not the bundle's [claims], read for the contract at [readBy]. */
         fun ofContracts(definitions: Map<String, Definition>, claims: Set<String>, readBy: Span? = null): Scope {
-            val unreadable = Unreadable(claims, "— a contract reads definitions, axes and oracles only", readBy)
+            val unreadable = Unreadable(claims, "— a contract reads definitions, axes and oracles only", readBy, contract = true)
             return Scope(predeclared(), emptyMap(), definitions, unreadable = unreadable)
         }
 

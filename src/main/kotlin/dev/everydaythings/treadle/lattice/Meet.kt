@@ -7,6 +7,7 @@ import dev.everydaythings.treadle.REPLACE_WITH_EDIT
 import dev.everydaythings.treadle.Span
 import dev.everydaythings.treadle.Term
 import dev.everydaythings.treadle.TreadleError
+import dev.everydaythings.treadle.counted
 import dev.everydaythings.treadle.syntax.Binary
 import dev.everydaythings.treadle.syntax.BinaryOp
 import dev.everydaythings.treadle.syntax.Expr
@@ -437,13 +438,19 @@ internal class Meet(
     private fun FormulaValue.keeping(vararg constraints: Value): FormulaValue =
         copy(constraints = this.constraints + constraints, path = Thunk.buildingPath() ?: path)
 
-    /** Of values that are not constraints, a function meets only `_` and itself (SPEC §7.1): two of one name conflict rather than shadow. */
+    /** Of values that are not constraints, a function meets only `_` and itself (SPEC §7.1): two of one name conflict rather than shadow;
+     *  one a contract declares composes as the contract does (SPEC §10.3). */
     private fun meetFunction(left: Value, right: Value): Value {
+        if (left is FunctionValue && right is FunctionValue && left.declaredByContract && right.declaredByContract) {
+            if (left.parameters.size == right.parameters.size) return left.composedWith(right)
+            val takes = { function: FunctionValue -> counted(function.parameters.size, "parameter") }
+            return differ(ErrorCode.CONFLICT, left, right) { "the contract declares it with ${takes(left)} and with ${takes(right)}" }
+        }
         val function = (left as? FunctionValue) ?: (right as FunctionValue)
         val other = if (left === function) right else left
         // Itself: one declaration closing over one container, or one host function however often handed over (SPEC §7.1).
         val host = other is FunctionValue && other.host != null && other.host.function === function.host?.function
-        if (other is FunctionValue && (other.body === function.body && other.scope.bindsAsOne(function.scope) || host)) return function
+        if (other is FunctionValue && (other.isDeclaration(function) || host)) return function
         return differ(ErrorCode.CONFLICT, left, right, hint = editHint(left, right)) {
             "a function meets only `_`, `#function` and itself, not ${if (other is FunctionValue) "another function" else valueText(other)}"
         }
@@ -459,4 +466,11 @@ internal class Meet(
     private val ListValue.isEmpty: Boolean get() = itemThunks.isEmpty() && tailThunk == null
 
     private fun emptySequence(list: ListValue) = SequenceValue(emptyMap(), role = list.role, span = list.span, isWrittenEmpty = true)
+}
+
+/** Two declarations a contract writes of one function: each answer is held to every one (SPEC §10.3). */
+private fun FunctionValue.composedWith(other: FunctionValue): FunctionValue {
+    val declarations = everyDeclaration.toMutableList()
+    for (declaration in other.everyDeclaration) if (declarations.none { it.isDeclaration(declaration) }) declarations += declaration
+    return if (declarations.size == 1) this else copy(declarations = declarations)
 }
