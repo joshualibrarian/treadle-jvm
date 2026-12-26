@@ -34,23 +34,21 @@ internal class Taking(private val meet: Meet) {
         else -> taken[given] ?: Path(judged).of(given)
     }
 
-    /** [disjunction], shapes a default decides among, without the container arms that leave a demand unanswered where another answers
-     * (SPEC §3.4). */
+    /** [disjunction], shapes a default decides among, without the arms that leave a demand unanswered which another does not; where
+     *  every arm does, as it is (SPEC §3.4). */
     private fun defaulted(disjunction: DisjunctionValue): Value {
         if (disjunction.defaults.isEmpty() || holdsBottom(disjunction.arms)) return disjunction
-        val (lacking, answering) = disjunction.arms.partition { arm -> lacksAnswer(arm.thunk.force()) }
-        if (lacking.isEmpty() ||
-            answering.none { it.thunk.force().let { arm -> arm is KeyedValue || arm is ListValue } }
-        ) {
-            return disjunction
-        }
+        val beyond = lackingBeyondShared(disjunction.arms.map { lackingIn(it.thunk.force()) })
+        return without(disjunction, disjunction.arms.filterIndexed { index, _ -> beyond[index] != null })
+    }
+
+    /** [disjunction] without the arms [lacking], a default deciding among those left; where none or every arm lacks, as it is (SPEC §3.4). */
+    private fun without(disjunction: DisjunctionValue, lacking: List<DisjunctionValue.Arm>): Value {
+        if (lacking.isEmpty() || lacking.size == disjunction.arms.size) return disjunction
         val kept = withDefaultsDecided(disjunction.arms.filter { arm -> lacking.none { it === arm } })
         return kept.singleOrNull()?.thunk?.force()
             ?: disjunction.copy(arms = kept, ambiguity = disjunction.ambiguity.takeIf { kept.count { it.isDefault } > 1 })
     }
-
-    /** Whether [arm] leaves a demand unanswered: a field it requires holds no value (SPEC §4.3). */
-    private fun lacksAnswer(arm: Value): Boolean = lackingIn(arm).isNotEmpty()
 
     /** The fields [arm] requires that hold no value (SPEC §4.3). */
     private fun lackingIn(arm: Value): List<String> = (arm as? KeyedValue)?.fields.orEmpty().mapNotNull { (key, field) ->
@@ -129,10 +127,15 @@ internal class Taking(private val meet: Meet) {
             if (holdsBottom(disjunction.arms)) return disjunction
             val own = arrayListOf<DisjunctionValue.Arm>()
             val judged = arrayListOf<Value>()
+            val judgedArms = arrayListOf<DisjunctionValue.Arm>()
             var givesData = false
+            var lacksNothing = false
             for (arm in disjunction.arms) {
                 val value = arm.thunk.force()
-                if (value !is KeyedValue && value !is ListValue) continue
+                if (value !is KeyedValue && value !is ListValue) {
+                    lacksNothing = true
+                    continue
+                }
                 val outer = outermost
                 outermost = Int.MAX_VALUE
                 val held = taken[value] ?: meet.budget.nested({ value }) { once(value, isArm = true) }
@@ -140,12 +143,24 @@ internal class Taking(private val meet: Meet) {
                 outermost = minOf(outer, outermost)
                 if (comesBack) continue
                 own += arm
-                if (!givesItself(held)) judged += held
+                if (!givesItself(held)) {
+                    judged += held
+                    judgedArms += arm
+                }
                 givesData = givesData || (held.heldByClaim() as? KeyedValue)?.fields?.isNotEmpty() == true
             }
-            // An arm that leaves only what every arm leaves unanswered takes as one that answers does (SPEC §3.4).
+            // An arm that leaves only what every arm leaves unanswered takes as one that answers does; one that gives no container
+            // leaves nothing (SPEC §3.4).
             val lacks = judged.map { if (it.given) emptyList() else lackingIn(it) }
-            val beyond = lackingBeyondShared(lacks)
+            val beyond = lackingBeyondShared(if (lacksNothing) lacks + listOf(emptyList()) else lacks)
+            if (disjunction.defaults.isNotEmpty()) {
+                return without(
+                    disjunction,
+                    judgedArms.filterIndexed { index, _ ->
+                        beyond[index] != null
+                    },
+                )
+            }
             val answering = judged.filterIndexed { index, held -> held.given || lacks[index].isNotEmpty() && beyond[index] == null }
             if (answering.isNotEmpty() && agree(answering.map { it.heldByClaim() })) return answering[0]
             if (answering.isEmpty() && !givesData) return disjunction
