@@ -485,11 +485,17 @@ internal class Fold(private val meet: Meet) {
             chosen()?.let { return if (it is Bottom) it else sameValue() ?: madeHere(it) }
             val shapes = Side()
             val claims = Side()
+            // Claims that are containers of one kind gather in one pass, each the entry it is written in (SPEC §2.2, §3.3).
+            val claimsAt = terms.indices.filter { !checkNotNull(values[it]).isShapeTerm }
+            val gatheredClaims = if (claimsAt.size > 1) gathered(claimsAt) else null
+            if (gatheredClaims is Bottom) return gatheredClaims
+            if (gatheredClaims != null) claims.gathered(gatheredClaims, claimsAt.first(), claimsAt.last())
             // A constraint written in a claim composes as a shape, and a chain of them stays a claim (SPEC §3.3).
             var role = Role.VOCABULARY
             for (index in terms.indices) {
                 val value = checkNotNull(values[index])
                 if (value.isShapeTerm && value !is DisjunctionValue) role = role meet value.role
+                if (gatheredClaims != null && !value.isShapeTerm) continue
                 val operand = operandAt(index)
                 // One expression composes a constraint written in a claim as a shape; across entries each keeps the role it is written in, a
                 // shape's field is met as the shape holds it, and a disjunction's arms each as they are written (SPEC §3.3).
@@ -548,9 +554,13 @@ internal class Fold(private val meet: Meet) {
             Operand(Thunk.of(value), entry, Operand.Kind.WRITTEN, span = span, isEdit = isEdit, ruled = ruled, contribution = contribution)
 
         /** The chain's containers, where every term is one of one kind or `_`: gathered in one pass, then `_` met in as written (SPEC §3.3). */
-        private fun gathered(): Value? {
+        private fun gathered(): Value? = gathered(values.indices.toList())
+
+        /** The terms [at], where each is a container of one kind or `_`: gathered in one pass, each the entry it is written in, then `_` met in
+         * as written (SPEC §2.2, §3.3). */
+        private fun gathered(at: List<Int>): Value? {
             val read = values.map { checkNotNull(it) }
-            val containers = read.indices.filter { read[it] !is Top && read[it] !is Awaiting }.ifEmpty { return null }
+            val containers = at.filter { read[it] !is Top && read[it] !is Awaiting }.ifEmpty { return null }
             val gatheredAt = containers.toHashSet()
             val sequences = containers.any { read[it] is SequenceValue }
             val lists = containers.all { read[it] is ListValue }
@@ -577,7 +587,7 @@ internal class Fold(private val meet: Meet) {
                 meet.gather.of(gathered, shared = !own)
             }
             var met: Value? = null
-            for (index in read.indices) {
+            for (index in at) {
                 if (index in gatheredAt && index != containers.first()) continue
                 val next = if (index == containers.first()) containersMet else read[index]
                 met = met?.let { soFar -> meet.within(started) { meet.meet(soFar, next) } } ?: next
@@ -683,6 +693,13 @@ internal class Fold(private val meet: Meet) {
             var value: Value? = null
             var from = -1
             var to = -1
+
+            /** This side as [met], gathered from the terms [from] to [to]. */
+            fun gathered(met: Value, from: Int, to: Int) {
+                value = met
+                this.from = from
+                this.to = to
+            }
 
             /** The chain's [term] at [index], met in after the rest of this side, a rule's shape first, whose keys lead (SPEC §3.7); a ⊥ the meet
              * makes. */
