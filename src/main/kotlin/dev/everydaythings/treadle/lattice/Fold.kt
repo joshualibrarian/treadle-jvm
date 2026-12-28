@@ -20,6 +20,7 @@ import dev.everydaythings.treadle.value.FunctionValue
 import dev.everydaythings.treadle.value.KeyRule
 import dev.everydaythings.treadle.value.KeyedValue
 import dev.everydaythings.treadle.value.ListValue
+import dev.everydaythings.treadle.value.LiteralOfName
 import dev.everydaythings.treadle.value.Operand
 import dev.everydaythings.treadle.value.Role
 import dev.everydaythings.treadle.value.RuleOperand
@@ -42,6 +43,7 @@ import dev.everydaythings.treadle.value.settlingOf
 import dev.everydaythings.treadle.value.withRole
 import dev.everydaythings.treadle.value.writtenOf
 import dev.everydaythings.treadle.value.writtenRoleOf
+import java.util.IdentityHashMap
 
 /** The one fold over a field's operands: cut at the last edit, what is before it kept as constraint, the rest met as one chain (SPEC §3.3, §9). */
 internal class Fold(private val meet: Meet) {
@@ -486,8 +488,8 @@ internal class Fold(private val meet: Meet) {
             val shapes = Side()
             val claims = Side()
             // Claims that are containers of one kind gather in one pass, each the entry it is written in (SPEC §2.2, §3.3).
-            val claimsAt = terms.indices.filter { !checkNotNull(values[it]).isShapeTerm }
-            val gatheredClaims = if (claimsAt.size > 1) gathered(claimsAt) else null
+            val claimsAt = containerClaims()
+            val gatheredClaims = claimsAt?.let(::gathered)
             if (gatheredClaims is Bottom) return gatheredClaims
             if (gatheredClaims != null) claims.gathered(gatheredClaims, claimsAt.first(), claimsAt.last())
             // A constraint written in a claim composes as a shape, and a chain of them stays a claim (SPEC §3.3).
@@ -559,6 +561,7 @@ internal class Fold(private val meet: Meet) {
         /** The terms [at], where each is a container of one kind or `_`: gathered in one pass, each the entry it is written in, then `_` met in
          * as written (SPEC §2.2, §3.3). */
         private fun gathered(at: List<Int>): Value? {
+            if (at.any { !gathers(checkNotNull(values[it])) }) return null
             val read = values.map { checkNotNull(it) }
             val containers = at.filter { read[it] !is Top && read[it] !is Awaiting }.ifEmpty { return null }
             val gatheredAt = containers.toHashSet()
@@ -595,6 +598,20 @@ internal class Fold(private val meet: Meet) {
             }
             return met
         }
+
+        /** The chain's claims, where there are several and each is a container or `_`; null at the first that is neither. */
+        private fun containerClaims(): List<Int>? {
+            val at = ArrayList<Int>()
+            for (index in terms.indices) {
+                val value = checkNotNull(values[index])
+                if (value.isShapeTerm) continue
+                if (!gathers(value)) return null
+                at += index
+            }
+            return at.takeIf { it.size > 1 }
+        }
+
+        private fun gathers(value: Value): Boolean = value is KeyedValue || value is ListValue || value is Top || value is Awaiting
 
         /** What a range a term holds, whose bound waits for a run, refuses at load of the terms the load knows (SPEC §10.4). */
         private fun refusedAtLoad(): Bottom? = waiting.firstNotNullOfOrNull { wait ->
@@ -681,11 +698,30 @@ internal class Fold(private val meet: Meet) {
         }
 
         /** Whether a term of [laterFrom] to [laterTo] is written by another entry of its name in one literal than one of [earlierFrom] to
-         * [earlierTo], which replaces nothing of it (SPEC §2.2, §9). */
+         * [earlierTo], which replaces nothing of it (SPEC §2.2, §9): the terms of the shorter span, each counted among the other's. */
         private fun siblings(earlierFrom: Int, earlierTo: Int, laterFrom: Int, laterTo: Int): Boolean {
-            fun span(from: Int, to: Int) = terms.subList(minOf(from, to), maxOf(from, to) + 1).mapNotNull { it.contribution }
-            val earlier = span(earlierFrom, earlierTo)
-            return span(laterFrom, laterTo).any { later -> earlier.any { it.literal === later.literal && it.entry !== later.entry } }
+            val written = writtenIn ?: return false
+            val earlier = minOf(earlierFrom, earlierTo)..maxOf(earlierFrom, earlierTo)
+            val later = minOf(laterFrom, laterTo)..maxOf(laterFrom, laterTo)
+            val (each, among) = if (later.count() <= earlier.count()) later to earlier else earlier to later
+            return each.any { index ->
+                val contribution = terms[index].contribution ?: return@any false
+                val literal = written.getValue(contribution.literal)
+                literal.terms.countIn(among) > literal.byEntry.getValue(contribution.entry).countIn(among)
+            }
+        }
+
+        /** The terms each literal's entries write, in order, all and by entry; null where no term is one of several entries of its name. */
+        private val writtenIn: Map<LiteralOfName, WrittenIn>? by lazy {
+            if (terms.none { it.contribution != null }) return@lazy null
+            val written = IdentityHashMap<LiteralOfName, WrittenIn>()
+            terms.forEachIndexed { index, term ->
+                val contribution = term.contribution ?: return@forEachIndexed
+                val literal = written.getOrPut(contribution.literal) { WrittenIn() }
+                literal.terms += index
+                literal.byEntry.getOrPut(contribution.entry) { arrayListOf() } += index
+            }
+            written
         }
 
         /** One side of the chain, its shapes or its claims: their meet so far, and the terms from the first to the last that wrote it. */
@@ -769,3 +805,14 @@ internal val ANOTHER_CONTRIBUTIONS: Thunk = Thunk.of(
 
 /** Whether this is what a read finds of a name another contribution binds: no fault, but what the read finds where it lands (SPEC §3.5). */
 internal val TreadleError.isUnbound: Boolean get() = isCopyOf((ANOTHER_CONTRIBUTIONS.force() as Bottom).error)
+
+/** The terms of a chain one literal's entries of a name write, in order, all and by entry (SPEC §2.2). */
+private class WrittenIn {
+    val terms = ArrayList<Int>()
+    val byEntry = IdentityHashMap<Any, ArrayList<Int>>()
+}
+
+/** How many of these ascending indices lie in [range]. */
+private fun List<Int>.countIn(range: IntRange): Int = atOrAfter(range.last + 1) - atOrAfter(range.first)
+
+private fun List<Int>.atOrAfter(index: Int): Int = binarySearch(index).let { if (it >= 0) it else -it - 1 }

@@ -18,7 +18,7 @@ treadle-jvm is a library, with no command line. To check or export a document fr
 treadle-jvm is on Maven Central, as `dev.everydaythings:treadle`:
 
 ```kotlin
-dependencies { implementation("dev.everydaythings:treadle:0.13.3") }
+dependencies { implementation("dev.everydaythings:treadle:0.13.4") }
 ```
 
 Here is a document, `kitchen.treadle`: a shape for a recipe, and a recipe written against it.
