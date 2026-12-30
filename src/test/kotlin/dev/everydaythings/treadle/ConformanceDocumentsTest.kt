@@ -20,12 +20,16 @@ class ConformanceDocumentsTest {
     }
 
     @TestFactory
-    fun `verifying a case reports all its load met`(): List<DynamicTest> = DocumentCorpus.cases().map { case ->
-        DynamicTest.dynamicTest(case.name) {
-            val loaded = DocumentCorpus.loadCase(case)
-            val verified = loaded.verify().map { it.format() }
-            val unsaid = loaded.found.map { it.format() }.filterNot(verified::contains)
-            assertEquals(emptyList(), unsaid)
+    fun `verifying a case reports all its load met, and spends none of the load's steps`(): List<DynamicTest> =
+        DocumentCorpus.cases().map { case ->
+            DynamicTest.dynamicTest(case.name) {
+                val loaded = DocumentCorpus.loadCase(case)
+                val steps = loaded.budget.stepsTaken
+                val said = loaded.verify()
+                assertEquals(steps, loaded.budget.stepsTaken, "verification spent the load's steps")
+                val verified = said.map { it.format() }
+                val unsaid = loaded.found.map { it.format() }.filterNot(verified::contains)
+                assertEquals(emptyList(), unsaid)
+            }
         }
-    }
 }

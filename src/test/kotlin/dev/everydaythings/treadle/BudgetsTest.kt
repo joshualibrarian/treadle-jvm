@@ -111,7 +111,7 @@ class BudgetsTest {
     }
 
     @Test
-    fun `the axes, the contracts and the schema check are asked of the load verified`() {
+    fun `the axes, the contracts and the schema check are asked of the load verified, which spends what it spent`() {
         val source = listOf(
             "@schema: { id: \"k\", version: 1 }",
             "~tone: [\"casual\", \"formal\"]",
@@ -124,11 +124,26 @@ class BudgetsTest {
         val axes = describeAxes(asked)
         val contracts = describeContracts(asked)
         val check = checkSchema(asked, expected)
-        val verified = loadOne(source, options = tight).also { it.verify() }
-        assertIs<Bottom>(verified.root, "verification runs out where the load does not")
+        val verified = loadOne(source, options = tight)
+        val taken = verified.budget.stepsTaken
+        verified.verify()
+        assertEquals(taken, verified.budget.stepsTaken, "verification spends budgets of its own")
         assertEquals(describeAxes(verified), axes)
         assertEquals(describeContracts(verified), contracts)
         assertEquals(checkSchema(verified, expected).map { it.message }, check.map { it.message })
+    }
+
+    @Test
+    fun `a load that took its whole budget verifies on budgets of its own, and spends what it spent`() {
+        val source = "#s: { a: #int, b: *2 | #int, c?: [...#s] }\nx: #s & { a: 1, c: [{ a: 2 }] }\ny: #s"
+        val taken = loadOne(source).budget.stepsTaken
+        val evaluation = loadOne(source, options = LoadOptions(budgets = Budgets.DEFAULT.withSteps(taken)))
+        assertEquals(listOf(ErrorCode.MISSING_REQUIRED), evaluation.verify().map { it.code })
+        assertEquals(taken, evaluation.budget.stepsTaken)
+        assertEquals(
+            mapOf("x" to mapOf("a" to 1L, "b" to 2L, "c" to listOf(mapOf("a" to 2L, "b" to 2L))), "y" to mapOf("b" to 2L)),
+            evaluation.toHost(),
+        )
     }
 
     @Test

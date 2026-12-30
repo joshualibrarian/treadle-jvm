@@ -65,24 +65,29 @@ public class Evaluation internal constructor(
         val errors = evaluator.load.errors
         val budget = evaluator.load.budget
         val before = errors.size
-        val spent = budget.mark()
         var cutShort: List<TreadleError> = emptyList()
-        fun restore() {
-            cutShort = errors.all.subList(before, errors.size).toList()
-            errors.truncate(before)
-            budget.rollback(spent)
+        // Verifying counts what it spends afresh, so a load spends the same verified or not (SPEC §11, §12.2).
+        if (!budget.isExhausted) {
+            budget.afresh {
+                val spent = budget.mark()
+                fun restore() {
+                    cutShort = errors.all.subList(before, errors.size).toList()
+                    errors.truncate(before)
+                    budget.rollback(spent)
+                }
+                var attempts = 0
+                withinHostStack(
+                    attempt = {
+                        if (attempts++ > 0) restore()
+                        evaluator.within(evaluator.load) { if (!budget.isExhausted) verification() }
+                    },
+                    overflowed = {
+                        restore()
+                        budget.exhaust(ErrorCode.BUDGET_DEPTH, nestedTooDeep("the verification").message)
+                    },
+                )
+            }?.let { budget.exhaust(it.code, it.message) }
         }
-        var attempts = 0
-        withinHostStack(
-            attempt = {
-                if (attempts++ > 0) restore()
-                evaluator.within(evaluator.load) { if (!budget.isExhausted) verification() }
-            },
-            overflowed = {
-                restore()
-                budget.exhaust(ErrorCode.BUDGET_DEPTH, nestedTooDeep("the verification").message)
-            },
-        )
         // What an attempt cut short said of values it read to the end is not said again by the one after it.
         cutShort.forEach(errors::report)
         budget.reportTo(errors, Span.SYNTHETIC)

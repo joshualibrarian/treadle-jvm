@@ -265,6 +265,18 @@ internal class Budget(
     /** What this meter has spent, as a host reads it. */
     fun spentByHost(): BudgetSpent = BudgetSpent(budgets, exhaustion, stepsTaken, stepsLeft.coerceAtLeast(0))
 
+    /** [block] on fresh counters of these budgets, which run out for it alone: what ran out, where one did. What was spent before stays as it was (SPEC §11). */
+    fun afresh(block: () -> Unit): TreadleError? {
+        val outer = mark()
+        rollback(Mark(exhaustion = null, steps = 0, fields = 0, depth = currentDepth, deepest = deepest))
+        return try {
+            block()
+            exhaustion
+        } finally {
+            rollback(outer)
+        }
+    }
+
     /** Where the meter is, to roll back to. */
     class Mark(val exhaustion: TreadleError?, val steps: Long, val fields: Int, val depth: Int, val deepest: Int)
 
