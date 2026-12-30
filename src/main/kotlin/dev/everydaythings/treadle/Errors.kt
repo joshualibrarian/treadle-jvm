@@ -419,6 +419,11 @@ internal class Errors(
     private val alike = hashMapOf<Pair<ErrorCode, Set<Term>>, Int>()
 
     val all: List<TreadleError> get() = items
+
+    /** Writes what each says, so a host that reads them spends nothing of the load or run that said them (SPEC §11). */
+    fun write() {
+        items.forEach { it.message }
+    }
     val size: Int get() = items.size
 
     /** How many times an error was said, each said again included: whether a computation said anything. */

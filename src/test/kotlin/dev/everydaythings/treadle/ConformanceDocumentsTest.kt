@@ -30,6 +30,7 @@ class ConformanceDocumentsTest {
                 val verified = said.map { it.format() }
                 val unsaid = loaded.found.map { it.format() }.filterNot(verified::contains)
                 assertEquals(emptyList(), unsaid)
+                assertEquals(steps, loaded.budget.stepsTaken, "reading what it said spent the load's steps")
             }
         }
 }

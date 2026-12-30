@@ -204,6 +204,7 @@ internal class Loader(private val fragments: List<Fragment>, private val options
         }
         // What a host exports of a whole load is charged to it, so a load within its budgets exports in bounded size (SPEC §11).
         chargeExport(swept, budget)
+        errors.write()
         budget.reportTo(errors, Span.SYNTHETIC)
         return Evaluation(
             // A load its budget stopped has no value, so nothing a host reads of it is unbounded (SPEC §11).

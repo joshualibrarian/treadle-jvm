@@ -86,10 +86,11 @@ public class Evaluation internal constructor(
                         budget.exhaust(ErrorCode.BUDGET_DEPTH, nestedTooDeep("the verification").message)
                     },
                 )
+                // What an attempt cut short said of values it read to the end is not said again by the one after it.
+                cutShort.forEach(errors::report)
+                errors.write()
             }?.let { budget.exhaust(it.code, it.message) }
         }
-        // What an attempt cut short said of values it read to the end is not said again by the one after it.
-        cutShort.forEach(errors::report)
         budget.reportTo(errors, Span.SYNTHETIC)
         inPlaceOrder(errors.all.map { it.among(fragments) })
     }

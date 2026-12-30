@@ -139,6 +139,7 @@ public class Run @JvmOverloads constructor(
             )
             // What an attempt cut short said of values it read to the end is not said again by the one after it.
             for (error in cutShort) said.report(error)
+            said.write()
             meter.reportTo(said, Span.SYNTHETIC)
             // A run its budget stopped gives no value, so nothing a host reads of it is unbounded (SPEC §11).
             return RunResult(if (meter.isExhausted) meter.bottom() else value, saidSince(before))
