@@ -772,7 +772,7 @@ internal class Evaluator(val world: World, val load: Moment) {
         val arguments = call.arguments.map { written -> evaluateField(written, scope, role).also { if (it is Bottom) return it } }
         if (function == null) return null
         // What cannot cross to the host is refused at load; an argument a shape leaves open is no data yet (SPEC §3.5, §10.3).
-        arguments.firstOrNull { it !is FormulaValue && !crosses(it) && !(role == Role.VOCABULARY && isLeftOpen(it)) }?.let { argument ->
+        arguments.firstOrNull { it !is FormulaValue && !crosses(it) && !(role == Role.VOCABULARY && holdsLeftOpen(it)) }?.let { argument ->
             return Bottom(
                 TreadleError(
                     ErrorCode.TYPE_MISMATCH,
@@ -869,7 +869,7 @@ internal class Evaluator(val world: World, val load: Moment) {
         if (builtIn != null) return builtInApplied(builtIn.name, arguments, Applied(span, call), role)
         function.host?.let { hosted ->
             // In a shape, an argument read from what it leaves open is no data yet: the call has no value, and is no error (SPEC §3.5).
-            if (role == Role.VOCABULARY && arguments.any(::isLeftOpen)) {
+            if (role == Role.VOCABULARY && arguments.any(::holdsLeftOpen)) {
                 return awaiting(span, role, *arguments.indices.map { written[it] to arguments[it] }.toTypedArray())
             }
             return hostFunctions.answer(function, hosted, arguments, written, span)

@@ -83,12 +83,12 @@ internal fun exported(
 
 /** [value] as a host function's argument: as exported, but an instant as the JVM's own, charged to [budget] (SPEC §11, §12.6). */
 internal fun asArgument(value: Value, budget: Budget, read: (FormulaValue) -> Value): Crossing? {
-    val exported = ExportWalk(DataSink(ExportOptions(), HostAnswers(), instantsAsJava = true), read).export(value)
+    val exported = ExportWalk(DataSink(ExportOptions(), HostAnswers(), instantsAsJava = true), read).export(value, fixed = true)
     return if (budget.step(exported.size)) Crossing(exported.data) else null
 }
 
 /** Whether [value] crosses to a host as data, a formula in it read at the run (SPEC §10.2, §12.6). */
-internal fun crosses(value: Value): Boolean = ExportWalk(SizeSink(), read = null).export(value).size > 0
+internal fun crosses(value: Value): Boolean = ExportWalk(SizeSink(), read = null).export(value, fixed = true).size > 0
 
 /** [value] as plain data, and how many values it holds, each once for every path that reaches it; null where nothing crosses. */
 internal fun exportedSized(value: Value): Pair<Any?, Long>? =
@@ -221,9 +221,10 @@ private class ExportWalk(
 
     private val giving = Judgements<Unit>(onCycle = true)
 
-    fun export(root: Value): Exported {
+    /** What [root] crosses as; [fixed], read as a claim reads what its shape fixes, which crosses as the claim's own (SPEC §12.1). */
+    fun export(root: Value, fixed: Boolean = false): Exported {
         val open = ArrayDeque<Opened>()
-        var exported = start(Next(root, kept = true, fixed = false), open)
+        var exported = start(Next(root, kept = true, fixed = fixed), open)
         while (true) {
             val container = open.lastOrNull() ?: return checkNotNull(exported)
             exported?.let(container::take)
